@@ -1,10 +1,9 @@
-import os
-
 from fastapi import FastAPI
+
+from src.core.config import settings
 
 
 app = FastAPI(
-    title=os.getenv("APP_NAME", "AI Travel Agent"),
-    debug=os.getenv("DEBUG", "false").lower() in {"1", "true", "yes", "on"},
-
+    title=settings.app_name,
+    debug=settings.debug,
 )
