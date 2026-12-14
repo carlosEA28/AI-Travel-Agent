@@ -25,6 +25,9 @@ class Settings(BaseSettings):
     # OpenAI
     openai_api_key: SecretStr = Field(min_length=1)
     openai_model: str = Field(min_length=1)
+    openai_timeout:float = Field(30.0)
+    openai_temperature: float =Field(1)
+    openai_max_retries: int = Field(3)
 
 
 # BaseSettings supplies required fields from the environment at runtime.
