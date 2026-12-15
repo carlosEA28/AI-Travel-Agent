@@ -9,9 +9,12 @@ import pytest
 
 from src.agents.planner.schemas import (
     AccommodationPreferences,
+    AccommodationType,
     PlannerResponse,
     TaskTypes,
+    TravelPace,
     TravelPreferences,
+    TravelPurpose,
 )
 
 pytestmark = [
@@ -68,8 +71,9 @@ async def test_complete_trip(trip):
         TravelPreferences(
             **trip,
             duration_days=5,
-            accommodation=AccommodationPreferences(type="hotel"),
-            travel_style="lazer",
+            accommodation=AccommodationPreferences(type=AccommodationType.HOTEL),
+            travel_purpose=TravelPurpose.LEISURE,
+            travel_pace=TravelPace.RELAXED,
             interests=["voos de ida e volta", "hospedagem", "roteiro diário de praias"],
         )
     )
@@ -81,12 +85,29 @@ async def test_complete_trip(trip):
     assert response.preferences.budget_scope is None
     assert response.preferences.currency == trip["currency"]
     assert response.preferences.accommodation is not None
-    assert response.preferences.accommodation.type == "hotel"
+    assert response.preferences.accommodation.type is AccommodationType.HOTEL
+    assert response.preferences.travel_purpose is TravelPurpose.LEISURE
+    assert response.preferences.travel_pace is TravelPace.RELAXED
     assert {
         TaskTypes.SEARCH_FLIGHTS,
         TaskTypes.SEARCH_HOTELS,
         TaskTypes.BUILD_ITINERARY,
     } <= {task.task_type for task in response.tasks}
+
+
+async def test_extracts_currency_hotel_purpose_and_pace_from_portuguese():
+    request = (
+        "Quero um hotel em Recife para uma viagem de lazer em ritmo tranquilo. "
+        "Tenho R$ 3000 para hospedagem."
+    )
+    response = await plan(TravelPreferences(interests=[request]))
+    preferences = response.preferences
+    assert preferences.currency == "BRL"
+    assert preferences.budget == Decimal(3000)
+    assert preferences.accommodation is not None
+    assert preferences.accommodation.type is AccommodationType.HOTEL
+    assert preferences.travel_purpose is TravelPurpose.LEISURE
+    assert preferences.travel_pace is TravelPace.RELAXED
 
 
 async def test_missing_destination_and_dates_are_not_invented():

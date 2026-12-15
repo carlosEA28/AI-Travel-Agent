@@ -64,7 +64,8 @@ city and date. The Planner asks questions in the user's language.
     "travelers": 2,
     "interests": [],
     "accommodation": null,
-    "travel_style": null
+    "travel_purpose": null,
+    "travel_pace": null
   },
   "tasks": [
     {

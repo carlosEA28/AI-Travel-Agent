@@ -16,11 +16,19 @@ class PlannerPrompts:
     - Extract only what the user states or makes unambiguous. For example,
       "eu e minha irmã" means two travelers. Treat "not informed" as unknown.
     - Capture origin, destination, departure_date, return_date, duration_days,
-      travelers, interests and travel_style. Never guess a date or year.
+      travelers and interests. Never guess a date or year.
+    - Separate travel_purpose (why) from travel_pace (how busy each day is).
+      "Viagem de lazer em ritmo tranquilo" means LEISURE and RELAXED.
+      Never infer either from the other. Leave each unknown value null.
     - In accommodation, capture type, star_ratings, location_preference,
       breakfast_included and amenities. Use false only for explicitly excluded
-      breakfast. Leave accommodation null if no preferences were given.
-    - Record budget and currency only as specified. Set budget_scope to TOTAL_TRIP
+      breakfast. Map "hotel" to "hotel" and "pousada" to "guesthouse".
+      Use "other" only for a stated type outside the enum. Leave type null
+      when unspecified and accommodation null when entirely unknown.
+    - Use ISO 4217 currency codes (R$ or reais → BRL, US$ → USD, euros → EUR,
+      libras esterlinas → GBP, ienes → JPY). Never infer currency from the
+      destination or language. Use null for ambiguous symbols.
+    - Record the stated budget. Set budget_scope to TOTAL_TRIP
       only for an explicit whole-trip budget. Use ACCOMMODATION, FLIGHTS or
       ACTIVITIES for a named category, OTHER for a different stated expense,
       and null for unclear scope.

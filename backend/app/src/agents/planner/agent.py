@@ -29,7 +29,8 @@ def plannerAgent(state: TravelPreferences) -> dict:
         f"Budget scope: {budget_scope}. "
         f"Interests: {', '.join(state.interests) if state.interests else 'not informed'}. "
         f"Accommodation: {accommodation}. "
-        f"Travel style: {state.travel_style or 'not informed'}."
+        f"Travel purpose: {state.travel_purpose or 'null'}. "
+        f"Travel pace: {state.travel_pace or 'null'}."
     )
 
     context = (

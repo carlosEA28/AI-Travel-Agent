@@ -10,11 +10,14 @@ from pydantic import ValidationError
 from src.agents.planner.prompt import PlannerPrompts
 from src.agents.planner.schemas import (
     AccommodationPreferences,
+    AccommodationType,
     BudgetScope,
     PlannerResponse,
     PlannerTask,
     TaskTypes,
+    TravelPace,
     TravelPreferences,
+    TravelPurpose,
 )
 
 
@@ -42,7 +45,7 @@ def test_planner_invokes_structured_model_with_request_and_context(
     agent, structured_model
 ):
     accommodation = AccommodationPreferences(
-        type="hotel",
+        type=AccommodationType.HOTEL,
         star_ratings=[4, 5],
         location_preference="Boa Viagem",
         breakfast_included=False,
@@ -60,7 +63,8 @@ def test_planner_invokes_structured_model_with_request_and_context(
         currency="BRL",
         interests=["praias", "história"],
         accommodation=accommodation,
-        travel_style="lazer",
+        travel_purpose=TravelPurpose.LEISURE,
+        travel_pace=TravelPace.RELAXED,
     )
     plan = PlannerResponse(
         preferences=state,
@@ -87,7 +91,8 @@ def test_planner_invokes_structured_model_with_request_and_context(
             "Origin: São Paulo. Destination: Recife. Departure date: 2030-06-10. "
             "Return date: 2030-06-15. Duration: 5 days. Travelers: 2. "
             "Budget: 4500.75 BRL. Budget scope: FLIGHTS. Interests: praias, história. "
-            f"Accommodation: {accommodation.model_dump_json()}. Travel style: lazer."
+            f"Accommodation: {accommodation.model_dump_json()}. "
+            "Travel purpose: LEISURE. Travel pace: RELAXED."
         ),
         context=(
             "Origin: São Paulo; Destination: Recife; Dates: 2030-06-10 to 2030-06-15; "
@@ -166,7 +171,9 @@ def test_planner_marks_unknown_preferences_and_returns_clarification(
     assert "Budget: not informed" in human.content
     assert "Budget scope: null" in human.content
     assert "Interests: not informed" in human.content
-    assert "Accommodation: null. Travel style: not informed." in human.content
+    assert (
+        "Accommodation: null. Travel purpose: null. Travel pace: null." in human.content
+    )
 
 
 def test_factory_error_propagates(agent):

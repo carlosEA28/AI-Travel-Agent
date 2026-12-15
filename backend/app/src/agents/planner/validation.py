@@ -117,7 +117,12 @@ _TOPICS = {
     "interests": _Topic(
         "interests", "interesses", r"interest|interesse|activities|atividades"
     ),
-    "travel_style": _Topic("travel style", "estilo de viagem", r"style|estilo"),
+    "travel_purpose": _Topic(
+        "purpose of travel",
+        "motivo da viagem",
+        r"purpose|reason|motivo|objetivo|finalidade",
+    ),
+    "travel_pace": _Topic("travel pace", "ritmo da viagem", r"pace|rhythm|ritmo"),
     "travel_request": _Topic(
         "travel plans", "planos de viagem", r"trip|travel|viagem|viajar"
     ),

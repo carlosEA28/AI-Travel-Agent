@@ -6,11 +6,14 @@ from pydantic import ValidationError
 
 from src.agents.planner.schemas import (
     AccommodationPreferences,
+    AccommodationType,
     BudgetScope,
     PlannerResponse,
     PlannerTask,
     TaskTypes,
+    TravelPace,
     TravelPreferences,
+    TravelPurpose,
 )
 
 
@@ -35,7 +38,8 @@ def complete_preferences():
                 "breakfast_included": False,
                 "amenities": ["Wi-Fi", "piscina"],
             },
-            "travel_style": "lazer",
+            "travel_purpose": "LEISURE",
+            "travel_pace": "RELAXED",
         }
     )
 
@@ -48,6 +52,51 @@ def test_complete_preferences_parse_dates_and_decimal_budget(complete_preference
     assert complete_preferences.currency == "BRL"
     assert complete_preferences.travelers == 2
     assert complete_preferences.interests == ["praias", "história"]
+    assert complete_preferences.travel_purpose is TravelPurpose.LEISURE
+    assert complete_preferences.travel_pace is TravelPace.RELAXED
+
+
+@pytest.mark.parametrize(
+    ("raw", "code"),
+    [
+        ("R$", "BRL"),
+        ("Reais", "BRL"),
+        ("US$", "USD"),
+        ("Euros", "EUR"),
+        ("Libras esterlinas", "GBP"),
+        ("Ienes", "JPY"),
+        ("  brl ", "BRL"),
+        ("CHF", "CHF"),
+        ("CAD", "CAD"),
+        ("Japanese yen", "JPY"),
+        ("$", None),
+        ("¥", None),
+        (None, None),
+    ],
+)
+def test_currency_is_normalized_before_serialization(raw, code):
+    prefs = TravelPreferences.model_validate({"currency": raw, "budget": "100.50"})
+    assert prefs.currency == code
+    assert prefs.model_dump(mode="json")["currency"] == code
+    assert prefs.budget == Decimal("100.50")
+
+
+@pytest.mark.parametrize("kind", list(AccommodationType))
+def test_accommodation_type_uses_lowercase_json_values(kind):
+    accommodation = AccommodationPreferences.model_validate({"type": kind.name})
+    assert accommodation.type is kind
+    assert accommodation.model_dump(mode="json")["type"] == kind.name.lower()
+
+
+def test_accommodation_type_rejects_placeholder():
+    with pytest.raises(ValidationError) as exc:
+        TravelPreferences.model_validate({"accommodation": {"type": "string"}})
+    assert exc.value.errors()[0]["loc"] == ("accommodation", "type")
+
+
+def test_purpose_and_pace_are_independently_optional():
+    assert TravelPreferences(travel_purpose=TravelPurpose.LEISURE).travel_pace is None
+    assert TravelPreferences(travel_pace=TravelPace.RELAXED).travel_purpose is None
 
 
 @pytest.mark.parametrize(
@@ -89,7 +138,7 @@ def test_nested_accommodation_round_trips(complete_preferences):
         complete_preferences.model_dump_json()
     )
     assert preferences.accommodation == AccommodationPreferences(
-        type="hotel",
+        type=AccommodationType.HOTEL,
         star_ratings=[4, 5],
         location_preference="Boa Viagem",
         breakfast_included=False,
@@ -167,9 +216,12 @@ def test_empty_preferences_leave_unknown_values_unset():
         ("budget", "expensive", "decimal_parsing"),
         ("budget_scope", "UNKNOWN", "enum"),
         ("budget_scope", "flights", "enum"),
-        ("currency", "brl", "string_pattern_mismatch"),
-        ("currency", "US", "string_pattern_mismatch"),
-        ("currency", "USDD", "string_pattern_mismatch"),
+        ("currency", "RLS", "literal_error"),
+        ("currency", "ZZZ", "literal_error"),
+        ("currency", "US", "literal_error"),
+        ("currency", "USDD", "literal_error"),
+        ("travel_purpose", "RELAXED", "enum"),
+        ("travel_pace", "LEISURE", "enum"),
         ("travelers", 0, "greater_than"),
         ("travelers", -1, "greater_than"),
         ("travelers", 1.5, "int_type"),
