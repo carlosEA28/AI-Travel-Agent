@@ -5,6 +5,7 @@ import pytest
 from pydantic import ValidationError
 
 from src.agents.planner.schemas import (
+    AccommodationPreferences,
     PlannerResponse,
     PlannerTask,
     TaskTypes,
@@ -25,7 +26,13 @@ def complete_preferences():
             "currency": "BRL",
             "travelers": 2,
             "interests": ["praias", "história"],
-            "accommodation_type": "hotel",
+            "accommodation": {
+                "type": "hotel",
+                "star_ratings": [4, 5],
+                "location_preference": "Boa Viagem",
+                "breakfast_included": False,
+                "amenities": ["Wi-Fi", "piscina"],
+            },
             "travel_style": "lazer",
         }
     )
@@ -40,9 +47,68 @@ def test_complete_preferences_parse_dates_and_decimal_budget(complete_preference
     assert complete_preferences.interests == ["praias", "história"]
 
 
+def test_nested_accommodation_round_trips(complete_preferences):
+    preferences = TravelPreferences.model_validate_json(
+        complete_preferences.model_dump_json()
+    )
+    assert preferences.accommodation == AccommodationPreferences(
+        type="hotel",
+        star_ratings=[4, 5],
+        location_preference="Boa Viagem",
+        breakfast_included=False,
+        amenities=["Wi-Fi", "piscina"],
+    )
+
+
+def test_accommodation_defaults_preserve_unknowns_and_isolate_lists():
+    first = AccommodationPreferences()
+    second = AccommodationPreferences()
+    first.star_ratings.append(5)
+    first.amenities.append("Wi-Fi")
+
+    assert second.model_dump(mode="json") == {
+        "type": None,
+        "star_ratings": [],
+        "location_preference": None,
+        "breakfast_included": None,
+        "amenities": [],
+    }
+
+
+def test_accommodation_accepts_both_star_rating_limits():
+    accommodation = AccommodationPreferences(star_ratings=[1, 5])
+
+    assert accommodation.star_ratings == [1, 5]
+
+
+@pytest.mark.parametrize("breakfast", [True, False, None])
+def test_partial_accommodation_preserves_breakfast_preference(breakfast):
+    preferences = TravelPreferences.model_validate(
+        {"interests": [], "accommodation": {"breakfast_included": breakfast}}
+    )
+    assert preferences.accommodation is not None
+    assert preferences.accommodation.breakfast_included is breakfast
+
+
+@pytest.mark.parametrize("rating", [0, 6, 2.5, True, "3"])
+def test_accommodation_rejects_invalid_star_ratings(rating):
+    with pytest.raises(ValidationError) as exc:
+        AccommodationPreferences(star_ratings=[4, rating])
+
+    assert exc.value.errors()[0]["loc"] == ("star_ratings", 1)
+
+
+def test_accommodation_rejects_non_string_amenities():
+    with pytest.raises(ValidationError) as exc:
+        AccommodationPreferences.model_validate({"amenities": [123]})
+
+    assert exc.value.errors()[0]["loc"] == ("amenities", 0)
+
+
 def test_incomplete_preferences_leave_unknown_fields_unset():
     preferences = TravelPreferences(destination="Recife", interests=[])
 
+    assert preferences.model_dump(mode="json")["accommodation"] is None
     assert preferences.model_dump(exclude_none=True) == {
         "destination": "Recife",
         "interests": [],

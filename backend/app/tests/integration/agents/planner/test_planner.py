@@ -7,7 +7,12 @@ from decimal import Decimal
 
 import pytest
 
-from src.agents.planner.schemas import PlannerResponse, TaskTypes, TravelPreferences
+from src.agents.planner.schemas import (
+    AccommodationPreferences,
+    PlannerResponse,
+    TaskTypes,
+    TravelPreferences,
+)
 
 pytestmark = [
     pytest.mark.skipif(
@@ -63,7 +68,7 @@ async def test_complete_trip(trip):
         TravelPreferences(
             **trip,
             duration_days=5,
-            accommodation_type="hotel",
+            accommodation=AccommodationPreferences(type="hotel"),
             travel_style="lazer",
             interests=["voos de ida e volta", "hospedagem", "roteiro diário de praias"],
         )
@@ -74,6 +79,8 @@ async def test_complete_trip(trip):
     assert "são paulo" in (response.preferences.origin or "").casefold()
     assert response.preferences.budget == trip["budget"]
     assert response.preferences.currency == trip["currency"]
+    assert response.preferences.accommodation is not None
+    assert response.preferences.accommodation.type == "hotel"
     assert {
         TaskTypes.SEARCH_FLIGHTS,
         TaskTypes.SEARCH_HOTELS,

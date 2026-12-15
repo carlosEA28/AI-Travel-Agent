@@ -63,7 +63,7 @@ the model to respond in Brazilian Portuguese.
     "currency": "BRL",
     "travelers": 2,
     "interests": [],
-    "accommodation_type": null,
+    "accommodation": null,
     "travel_style": null
   },
   "tasks": [],

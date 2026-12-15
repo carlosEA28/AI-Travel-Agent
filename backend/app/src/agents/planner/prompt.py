@@ -30,7 +30,11 @@ class PlannerPrompts:
     - Number of passengers (adults, children, infants)
     - Estimated budget
     - Trip type (leisure, business, adventure, romantic, family, etc.)
-    - Preferences (hotel, category, dining, accessibility, activities)
+    - Accommodation (type, star ratings, location preference, breakfast included,
+      amenities). Set preferences.accommodation to null when unspecified. For
+      partial preferences, use null for unknown scalar fields and [] for unknown
+      lists. Only set breakfast_included to false when explicitly requested.
+    - Other preferences (dining, accessibility, activities)
     - Restrictions (diets, mobility, allergies, visas, etc.)
     - Special requirements (transfer, travel insurance, etc.)
 

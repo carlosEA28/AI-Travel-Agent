@@ -1,7 +1,7 @@
 from datetime import date
 from decimal import Decimal
 from enum import StrEnum
-from typing import Self
+from typing import Annotated, Self
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -13,6 +13,17 @@ class TaskTypes(StrEnum):
     BUILD_ITINERARY = "BUILD_ITINERARY"
     VALIDATE_BUDGET = "VALIDATE_BUDGET"
 
+
+class AccommodationPreferences(BaseModel):
+    type: str | None = None
+    star_ratings: list[Annotated[int, Field(strict=True, ge=1, le=5)]] = Field(
+        default_factory=list
+    )
+    location_preference: str | None = None
+    breakfast_included: bool | None = None
+    amenities: list[str] = Field(default_factory=list)
+
+
 class TravelPreferences(BaseModel):
     origin: str | None = Field(default=None)
     destination: str | None = Field(default= None)
@@ -22,8 +33,8 @@ class TravelPreferences(BaseModel):
     budget: Decimal | None = Field(default=None, gt=0, allow_inf_nan=False)
     currency: str | None = Field(default=None, pattern=r"^[A-Z]{3}$")
     travelers: int | None = Field(default=None, gt=0)
-    interests : list[str]
-    accommodation_type: str | None = Field(default= None)
+    interests: list[str]
+    accommodation: AccommodationPreferences | None = None
     travel_style: str | None = Field(default= None)
 
     @model_validator(mode="after")

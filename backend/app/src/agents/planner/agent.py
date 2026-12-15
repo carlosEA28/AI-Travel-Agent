@@ -1,16 +1,18 @@
 import logging
 
-from src.agents.planner.prompt import PlannerPrompts
-from src.agents.planner.schemas import PlannerResponse, TravelPreferences
 from langchain.messages import HumanMessage, SystemMessage
 
+from src.agents.planner.prompt import PlannerPrompts
+from src.agents.planner.schemas import PlannerResponse, TravelPreferences
 from src.llm.factory import get_llm
 
 logger = logging.getLogger(__name__)
 
 
-
 def plannerAgent(state: TravelPreferences) -> dict:
+    accommodation = (
+        state.accommodation.model_dump_json() if state.accommodation is not None else "null"
+    )
     user_request = (
         f"Origin: {state.origin or 'not informed'}. "
         f"Destination: {state.destination or 'not informed'}. "
@@ -20,7 +22,7 @@ def plannerAgent(state: TravelPreferences) -> dict:
         f"Travelers: {state.travelers or 'not informed'}. "
         f"Budget: {state.budget or 'not informed'} {state.currency or ''}. "
         f"Interests: {', '.join(state.interests) if state.interests else 'not informed'}. "
-        f"Accommodation type: {state.accommodation_type or 'not informed'}. "
+        f"Accommodation: {accommodation}. "
         f"Travel style: {state.travel_style or 'not informed'}."
     )
 
