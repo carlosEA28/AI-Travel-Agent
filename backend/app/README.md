@@ -60,6 +60,7 @@ the model to respond in Brazilian Portuguese.
     "return_date": null,
     "duration_days": 7,
     "budget": "15000",
+    "budget_scope": null,
     "currency": "BRL",
     "travelers": 2,
     "interests": [],

@@ -28,7 +28,11 @@ class PlannerPrompts:
     - Destination (city/country)
     - Departure and return dates (or period)
     - Number of passengers (adults, children, infants)
-    - Estimated budget
+    - Estimated budget and currency. Set preferences.budget_scope to TOTAL_TRIP
+      only when the user says the amount covers the whole trip. Use ACCOMMODATION,
+      FLIGHTS, or ACTIVITIES for those expenses and OTHER for another specified
+      expense. If the scope is unclear, keep budget_scope null even when the
+      amount is known.
     - Trip type (leisure, business, adventure, romantic, family, etc.)
     - Accommodation (type, star ratings, location preference, breakfast included,
       amenities). Set preferences.accommodation to null when unspecified. For

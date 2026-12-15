@@ -10,6 +10,7 @@ from pydantic import ValidationError
 from src.agents.planner.prompt import PlannerPrompts
 from src.agents.planner.schemas import (
     AccommodationPreferences,
+    BudgetScope,
     PlannerResponse,
     PlannerTask,
     TaskTypes,
@@ -55,6 +56,7 @@ def test_planner_invokes_structured_model_with_request_and_context(
         duration_days=5,
         travelers=2,
         budget=Decimal("4500.75"),
+        budget_scope=BudgetScope.FLIGHTS,
         currency="BRL",
         interests=["praias", "história"],
         accommodation=accommodation,
@@ -84,12 +86,13 @@ def test_planner_invokes_structured_model_with_request_and_context(
         user_request=(
             "Origin: São Paulo. Destination: Recife. Departure date: 2030-06-10. "
             "Return date: 2030-06-15. Duration: 5 days. Travelers: 2. "
-            "Budget: 4500.75 BRL. Interests: praias, história. "
+            "Budget: 4500.75 BRL. Budget scope: FLIGHTS. Interests: praias, história. "
             f"Accommodation: {accommodation.model_dump_json()}. Travel style: lazer."
         ),
         context=(
             "Origin: São Paulo; Destination: Recife; Dates: 2030-06-10 to 2030-06-15; "
-            "Travelers: 2; Budget: 4500.75 BRL; Interests: praias, história."
+            "Travelers: 2; Budget: 4500.75 BRL; Budget scope: FLIGHTS; "
+            "Interests: praias, história."
         ),
     )
     structured_model.invoke.assert_called_once_with(
@@ -124,6 +127,7 @@ def test_planner_marks_unknown_preferences_and_returns_clarification(
     assert "Dates: not informed to not informed" in human.content
     assert "Travelers: not informed" in human.content
     assert "Budget: not informed" in human.content
+    assert "Budget scope: null" in human.content
     assert "Interests: not informed" in human.content
     assert "Accommodation: null. Travel style: not informed." in human.content
 

@@ -10,6 +10,7 @@ logger = logging.getLogger(__name__)
 
 
 def plannerAgent(state: TravelPreferences) -> dict:
+    budget_scope = state.budget_scope or "null"
     accommodation = (
         state.accommodation.model_dump_json() if state.accommodation is not None else "null"
     )
@@ -21,6 +22,7 @@ def plannerAgent(state: TravelPreferences) -> dict:
         f"Duration: {state.duration_days or 'not informed'} days. "
         f"Travelers: {state.travelers or 'not informed'}. "
         f"Budget: {state.budget or 'not informed'} {state.currency or ''}. "
+        f"Budget scope: {budget_scope}. "
         f"Interests: {', '.join(state.interests) if state.interests else 'not informed'}. "
         f"Accommodation: {accommodation}. "
         f"Travel style: {state.travel_style or 'not informed'}."
@@ -33,6 +35,7 @@ def plannerAgent(state: TravelPreferences) -> dict:
         f"{state.return_date or 'not informed'}; "
         f"Travelers: {state.travelers or 'not informed'}; "
         f"Budget: {state.budget or 'not informed'} {state.currency or ''}; "
+        f"Budget scope: {budget_scope}; "
         f"Interests: {', '.join(state.interests) if state.interests else 'not informed'}."
     )
 

@@ -6,6 +6,7 @@ from pydantic import ValidationError
 
 from src.agents.planner.schemas import (
     AccommodationPreferences,
+    BudgetScope,
     PlannerResponse,
     PlannerTask,
     TaskTypes,
@@ -23,6 +24,7 @@ def complete_preferences():
             "return_date": "2030-06-15",
             "duration_days": 5,
             "budget": "4500.75",
+            "budget_scope": "ACCOMMODATION",
             "currency": "BRL",
             "travelers": 2,
             "interests": ["praias", "história"],
@@ -42,9 +44,44 @@ def test_complete_preferences_parse_dates_and_decimal_budget(complete_preference
     assert complete_preferences.departure_date == date(2030, 6, 10)
     assert complete_preferences.return_date == date(2030, 6, 15)
     assert complete_preferences.budget == Decimal("4500.75")
+    assert complete_preferences.budget_scope is BudgetScope.ACCOMMODATION
     assert complete_preferences.currency == "BRL"
     assert complete_preferences.travelers == 2
     assert complete_preferences.interests == ["praias", "história"]
+
+
+@pytest.mark.parametrize(
+    "scope", ["TOTAL_TRIP", "ACCOMMODATION", "FLIGHTS", "ACTIVITIES", "OTHER"]
+)
+def test_scoped_budget_preserves_decimal_precision_and_scope(scope):
+    amount = "1234567890123456.78"
+    preferences = TravelPreferences.model_validate(
+        {"interests": [], "budget": amount, "budget_scope": scope}
+    )
+
+    assert isinstance(preferences.budget, Decimal)
+    assert preferences.budget == Decimal(amount)
+    assert preferences.budget_scope is BudgetScope[scope]
+    data = preferences.model_dump(mode="json")
+    assert data["budget"] == amount
+    assert data["budget_scope"] == scope
+
+
+@pytest.mark.parametrize("fields", [{}, {"budget_scope": None}])
+def test_positive_budget_does_not_imply_a_scope(fields):
+    preferences = TravelPreferences(interests=[], budget=Decimal("0.01"), **fields)
+
+    assert preferences.budget_scope is None
+    assert preferences.model_dump(mode="json")["budget_scope"] is None
+
+
+@pytest.mark.parametrize("amount", [Decimal("0.00"), Decimal("-0.01")])
+def test_scoped_budget_must_be_positive(amount):
+    with pytest.raises(ValidationError) as exc:
+        TravelPreferences(interests=[], budget=amount, budget_scope=BudgetScope.FLIGHTS)
+
+    assert exc.value.errors()[0]["loc"] == ("budget",)
+    assert exc.value.errors()[0]["type"] == "greater_than"
 
 
 def test_nested_accommodation_round_trips(complete_preferences):
@@ -132,6 +169,8 @@ def test_interests_are_required_even_for_incomplete_preferences():
         ("budget", "Infinity", "finite_number"),
         ("budget", "-Infinity", "finite_number"),
         ("budget", "expensive", "decimal_parsing"),
+        ("budget_scope", "UNKNOWN", "enum"),
+        ("budget_scope", "flights", "enum"),
         ("currency", "brl", "string_pattern_mismatch"),
         ("currency", "US", "string_pattern_mismatch"),
         ("currency", "USDD", "string_pattern_mismatch"),

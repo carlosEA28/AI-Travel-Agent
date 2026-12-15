@@ -78,6 +78,7 @@ async def test_complete_trip(trip):
     assert not response.missing_information
     assert "são paulo" in (response.preferences.origin or "").casefold()
     assert response.preferences.budget == trip["budget"]
+    assert response.preferences.budget_scope is None
     assert response.preferences.currency == trip["currency"]
     assert response.preferences.accommodation is not None
     assert response.preferences.accommodation.type == "hotel"

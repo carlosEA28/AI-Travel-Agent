@@ -14,6 +14,14 @@ class TaskTypes(StrEnum):
     VALIDATE_BUDGET = "VALIDATE_BUDGET"
 
 
+class BudgetScope(StrEnum):
+    TOTAL_TRIP = "TOTAL_TRIP"
+    ACCOMMODATION = "ACCOMMODATION"
+    FLIGHTS = "FLIGHTS"
+    ACTIVITIES = "ACTIVITIES"
+    OTHER = "OTHER"
+
+
 class AccommodationPreferences(BaseModel):
     type: str | None = None
     star_ratings: list[Annotated[int, Field(strict=True, ge=1, le=5)]] = Field(
@@ -31,6 +39,7 @@ class TravelPreferences(BaseModel):
     return_date: date | None = Field(default= None)
     duration_days: int | None = Field(default=None, gt=0)
     budget: Decimal | None = Field(default=None, gt=0, allow_inf_nan=False)
+    budget_scope: BudgetScope | None = None
     currency: str | None = Field(default=None, pattern=r"^[A-Z]{3}$")
     travelers: int | None = Field(default=None, gt=0)
     interests: list[str]
