@@ -1,0 +1,63 @@
+import logging
+
+from src.agents.planner.prompt import PlannerPrompts
+from src.agents.planner.schemas import PlannerResponse, TravelPreferences
+from langchain.messages import HumanMessage, SystemMessage
+
+from src.llm.factory import get_llm
+
+logger = logging.getLogger(__name__)
+
+
+
+def plannerAgent(state: TravelPreferences) -> dict:
+    user_request = (
+        f"Origin: {state.origin or 'not informed'}. "
+        f"Destination: {state.destination or 'not informed'}. "
+        f"Departure date: {state.departure_date or 'not informed'}. "
+        f"Return date: {state.return_date or 'not informed'}. "
+        f"Duration: {state.duration_days or 'not informed'} days. "
+        f"Travelers: {state.travelers or 'not informed'}. "
+        f"Budget: {state.budget or 'not informed'} {state.currency or ''}. "
+        f"Interests: {', '.join(state.interests) if state.interests else 'not informed'}. "
+        f"Accommodation type: {state.accommodation_type or 'not informed'}. "
+        f"Travel style: {state.travel_style or 'not informed'}."
+    )
+
+    context = (
+        f"Origin: {state.origin or 'not informed'}; "
+        f"Destination: {state.destination or 'not informed'}; "
+        f"Dates: {state.departure_date or 'not informed'} to "
+        f"{state.return_date or 'not informed'}; "
+        f"Travelers: {state.travelers or 'not informed'}; "
+        f"Budget: {state.budget or 'not informed'} {state.currency or ''}; "
+        f"Interests: {', '.join(state.interests) if state.interests else 'not informed'}."
+    )
+
+    messages = [
+        SystemMessage(
+            content=PlannerPrompts.PLANNER_SYSTEM_PROMPT
+        ),
+        HumanMessage(
+            content=PlannerPrompts.get_planner_prompt(
+                user_request=user_request,
+                context=context,
+            )
+        )
+    ]
+
+    model = get_llm()
+
+    try:
+        result = model.with_structured_output(
+            PlannerResponse
+        ).invoke(messages)
+
+        if not isinstance(result, PlannerResponse):
+            raise ValueError("Invalid adjudication response")
+
+        return{"Planner": result}
+
+    except Exception:
+        logger.exception("Adjudicator failed")
+        return {"Planner": None}
