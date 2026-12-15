@@ -105,7 +105,13 @@ def test_planner_invokes_structured_model_with_request_and_context(
 
 
 def test_planner_rebuilds_dependencies_after_structured_output(agent, structured_model):
-    state = TravelPreferences(interests=[])
+    state = TravelPreferences(
+        departure_date=date(2030, 6, 10),
+        duration_days=5,
+        travelers=2,
+        budget=Decimal("4500.75"),
+        currency="BRL",
+    )
     budget = PlannerTask(
         task_type=TaskTypes.VALIDATE_BUDGET,
         description="Check costs",
@@ -198,6 +204,8 @@ def test_structured_output_validation_failure_returns_no_plan(
     structured_model.invoke.side_effect = parse_invalid_response
 
     assert agent.plannerAgent(TravelPreferences(interests=[])) == {"Planner": None}
+    structured_model.invoke.assert_called_once()
+    assert "Malformed structured Planner response" in caplog.text
     assert any(
         record.exc_info and isinstance(record.exc_info[1], ValidationError)
         for record in caplog.records
@@ -212,6 +220,35 @@ def test_unparsed_responses_are_rejected(
 
     assert agent.plannerAgent(TravelPreferences(interests=[])) == {"Planner": None}
     assert any(
-        record.exc_info and isinstance(record.exc_info[1], ValueError)
+        record.exc_info and isinstance(record.exc_info[1], TypeError)
         for record in caplog.records
     )
+
+
+@pytest.mark.parametrize("end_day", [9, 15])
+def test_agent_preserves_user_conflicts_even_if_model_changes_dates(
+    agent, structured_model, end_day
+):
+    state = TravelPreferences(
+        destination="Recife",
+        departure_date=date(2030, 6, 10),
+        return_date=date(2030, 6, end_day),
+        duration_days=20,
+        interests=["Quero um roteiro de viagem"],
+    )
+    structured_model.invoke.return_value = PlannerResponse(
+        preferences=state.model_copy(update={"return_date": date(2030, 6, 30)}),
+        tasks=[
+            PlannerTask(
+                task_type=TaskTypes.BUILD_ITINERARY, description="Montar roteiro"
+            )
+        ],
+        missing_information=[],
+        requires_clarification=False,
+    )
+    result = agent.plannerAgent(state)["Planner"]
+    structured_model.invoke.assert_called_once()
+    assert result.preferences == state
+    assert result.requires_clarification
+    assert "datas" in result.clarification_question
+    assert result.tasks[0].task_type is TaskTypes.BUILD_ITINERARY

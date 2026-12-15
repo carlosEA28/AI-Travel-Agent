@@ -38,7 +38,7 @@ uv run python -m scripts.playground
 AI Travel Agent — Planner Playground
 Type 'exit' to quit.
 
-You: I want to travel to Rome with my girlfriend,
+You: Find flights to Rome for my girlfriend and me,
 and we have a budget of 15,000 BRL for a seven-day trip.
 ```
 
@@ -48,8 +48,7 @@ adding new information. Type `exit` to quit.
 
 The terminal displays the JSON under `Planner response` and the elapsed time
 under `Execution time`. In this example, the Planner asks for the departure
-city and date. The example is in English, although the Planner prompt asks
-the model to respond in Brazilian Portuguese.
+city and date. The Planner asks questions in the user's language.
 
 ```json
 {
@@ -67,7 +66,13 @@ the model to respond in Brazilian Portuguese.
     "accommodation": null,
     "travel_style": null
   },
-  "tasks": [],
+  "tasks": [
+    {
+      "task_type": "SEARCH_FLIGHTS",
+      "description": "Find flights to Rome",
+      "dependencies": []
+    }
+  ],
   "missing_information": ["origin", "departure_date"],
   "requires_clarification": true,
   "clarification_question": "Which city are you leaving from, and when do you plan to depart?"
@@ -77,6 +82,15 @@ the model to respond in Brazilian Portuguese.
 The [playground](tests/scripts/playground.py) sends your text directly to the
 model using the [Planner prompt](src/agents/planner/prompt.py) and validates
 the output against [`PlannerResponse`](src/agents/planner/schemas.py).
+The [semantic checks](src/agents/planner/validation.py) keep selected tasks
+when details are missing or contradictory. A return before departure or a
+duration that disagrees with the dates prompts a question. Duration counts
+elapsed days, with one day for a same-day visit. Malformed structured output,
+such as an impossible calendar date, fails parsing separately.
+
+The model supplies localized questions. Python can repair missing or
+off-topic questions in English and Portuguese without another model call.
+
 Both the playground and the Planner Agent use the same
 [dependency resolver](src/agents/planner/dependencies.py). It keeps the first
 description for each selected task type and replaces all model-supplied

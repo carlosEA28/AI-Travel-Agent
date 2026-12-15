@@ -1,9 +1,9 @@
 from datetime import date
 from decimal import Decimal
 from enum import StrEnum
-from typing import Annotated, Self
+from typing import Annotated
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, field_validator
 
 
 class TaskTypes(StrEnum):
@@ -34,23 +34,18 @@ class AccommodationPreferences(BaseModel):
 
 class TravelPreferences(BaseModel):
     origin: str | None = Field(default=None)
-    destination: str | None = Field(default= None)
-    departure_date: date | None = Field(default= None)
-    return_date: date | None = Field(default= None)
-    duration_days: int | None = Field(default=None, gt=0)
+    destination: str | None = Field(default=None)
+    departure_date: date | None = Field(default=None)
+    return_date: date | None = Field(default=None)
+    duration_days: int | None = Field(default=None, gt=0, strict=True)
     budget: Decimal | None = Field(default=None, gt=0, allow_inf_nan=False)
     budget_scope: BudgetScope | None = None
     currency: str | None = Field(default=None, pattern=r"^[A-Z]{3}$")
-    travelers: int | None = Field(default=None, gt=0)
-    interests: list[str]
+    travelers: int | None = Field(default=None, gt=0, strict=True)
+    interests: list[str] = Field(default_factory=list)
     accommodation: AccommodationPreferences | None = None
-    travel_style: str | None = Field(default= None)
+    travel_style: str | None = Field(default=None)
 
-    @model_validator(mode="after")
-    def validate_dates(self) -> Self:
-        if self.departure_date and self.return_date and self.return_date < self.departure_date:
-            raise ValueError("return_date must not be before departure_date")
-        return self
 
 class PlannerTask(BaseModel):
     task_type: TaskTypes
@@ -64,17 +59,12 @@ class PlannerTask(BaseModel):
             raise ValueError("description must not be blank")
         return value
 
+
 class PlannerResponse(BaseModel):
+    """Structured output. Cross-field checks run with the original user input."""
+
     preferences: TravelPreferences
     tasks: list[PlannerTask]
     missing_information: list[str]
-    requires_clarification: bool
-    clarification_question: str | None = Field(default= None)
-
-    @model_validator(mode="after")
-    def validate_clarification(self) -> Self:
-        if self.requires_clarification and (
-            not self.clarification_question or not self.clarification_question.strip()
-        ):
-            raise ValueError("clarification_question is required when clarification is needed")
-        return self
+    requires_clarification: bool = Field(strict=True)
+    clarification_question: str | None = None

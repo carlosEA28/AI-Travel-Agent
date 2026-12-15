@@ -1,10 +1,11 @@
 import logging
 
 from langchain.messages import HumanMessage, SystemMessage
+from pydantic import ValidationError
 
-from src.agents.planner.dependencies import resolve_plan_dependencies
 from src.agents.planner.prompt import PlannerPrompts
 from src.agents.planner.schemas import PlannerResponse, TravelPreferences
+from src.agents.planner.validation import validate_plan
 from src.llm.factory import get_llm
 
 logger = logging.getLogger(__name__)
@@ -13,7 +14,9 @@ logger = logging.getLogger(__name__)
 def plannerAgent(state: TravelPreferences) -> dict:
     budget_scope = state.budget_scope or "null"
     accommodation = (
-        state.accommodation.model_dump_json() if state.accommodation is not None else "null"
+        state.accommodation.model_dump_json()
+        if state.accommodation is not None
+        else "null"
     )
     user_request = (
         f"Origin: {state.origin or 'not informed'}. "
@@ -41,15 +44,13 @@ def plannerAgent(state: TravelPreferences) -> dict:
     )
 
     messages = [
-        SystemMessage(
-            content=PlannerPrompts.PLANNER_SYSTEM_PROMPT
-        ),
+        SystemMessage(content=PlannerPrompts.PLANNER_SYSTEM_PROMPT),
         HumanMessage(
             content=PlannerPrompts.get_planner_prompt(
                 user_request=user_request,
                 context=context,
             )
-        )
+        ),
     ]
 
     model = get_llm()
@@ -58,10 +59,13 @@ def plannerAgent(state: TravelPreferences) -> dict:
         result = model.with_structured_output(PlannerResponse).invoke(messages)
 
         if not isinstance(result, PlannerResponse):
-            raise ValueError("Invalid adjudication response")
+            raise TypeError("Invalid structured Planner response")
 
-        return {"Planner": resolve_plan_dependencies(result)}
+        return {"Planner": validate_plan(result, requested=state)}
 
+    except ValidationError:
+        logger.exception("Malformed structured Planner response")
+        return {"Planner": None}
     except Exception:
-        logger.exception("Adjudicator failed")
+        logger.exception("Planner failed")
         return {"Planner": None}

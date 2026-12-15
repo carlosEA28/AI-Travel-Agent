@@ -152,12 +152,8 @@ def test_incomplete_preferences_leave_unknown_fields_unset():
     }
 
 
-def test_interests_are_required_even_for_incomplete_preferences():
-    with pytest.raises(ValidationError) as exc:
-        TravelPreferences.model_validate({})
-
-    assert exc.value.errors()[0]["loc"] == ("interests",)
-    assert exc.value.errors()[0]["type"] == "missing"
+def test_empty_preferences_leave_unknown_values_unset():
+    assert TravelPreferences().model_dump(exclude_none=True) == {"interests": []}
 
 
 @pytest.mark.parametrize(
@@ -176,9 +172,12 @@ def test_interests_are_required_even_for_incomplete_preferences():
         ("currency", "USDD", "string_pattern_mismatch"),
         ("travelers", 0, "greater_than"),
         ("travelers", -1, "greater_than"),
-        ("travelers", 1.5, "int_from_float"),
+        ("travelers", 1.5, "int_type"),
+        ("travelers", True, "int_type"),
         ("duration_days", 0, "greater_than"),
         ("duration_days", -1, "greater_than"),
+        ("duration_days", 1.5, "int_type"),
+        ("duration_days", True, "int_type"),
         ("departure_date", "2030-02-30", "date_from_datetime_parsing"),
         ("return_date", "2030-13-01", "date_from_datetime_parsing"),
     ],
@@ -190,13 +189,12 @@ def test_invalid_preference(field, value, error):
     assert [(e["loc"], e["type"]) for e in exc.value.errors()] == [((field,), error)]
 
 
-def test_return_before_departure_is_invalid():
-    with pytest.raises(ValidationError, match="return_date must not be before"):
-        TravelPreferences(
-            interests=[],
-            departure_date=date(2030, 6, 10),
-            return_date=date(2030, 6, 9),
-        )
+def test_reversed_dates_are_preserved_for_clarification():
+    preferences = TravelPreferences(
+        departure_date=date(2030, 6, 10),
+        return_date=date(2030, 6, 9),
+    )
+    assert preferences.return_date < preferences.departure_date
 
 
 def test_same_day_trip_is_valid():
@@ -294,13 +292,11 @@ def test_incomplete_response_can_ask_for_clarification():
     assert response.clarification_question == "Para onde e quando você quer viajar?"
 
 
-@pytest.mark.parametrize("question", [None, "", " \t\n"])
-def test_clarification_requires_a_nonblank_question(question):
-    with pytest.raises(ValidationError, match="clarification_question is required"):
+def test_malformed_clarification_flag_is_rejected():
+    with pytest.raises(ValidationError, match="requires_clarification"):
         PlannerResponse(
             preferences=TravelPreferences(interests=[]),
             tasks=[],
             missing_information=["destination"],
-            requires_clarification=True,
-            clarification_question=question,
+            requires_clarification="false",
         )
