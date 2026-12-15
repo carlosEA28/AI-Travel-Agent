@@ -104,6 +104,37 @@ def test_planner_invokes_structured_model_with_request_and_context(
     assert result == {"Planner": plan}
 
 
+def test_planner_rebuilds_dependencies_after_structured_output(agent, structured_model):
+    state = TravelPreferences(interests=[])
+    budget = PlannerTask(
+        task_type=TaskTypes.VALIDATE_BUDGET,
+        description="Check costs",
+        dependencies=["UNKNOWN"],
+    )
+    hotels = PlannerTask(
+        task_type=TaskTypes.SEARCH_HOTELS,
+        description="Find hotels",
+        dependencies=["VALIDATE_BUDGET"],
+    )
+    plan = PlannerResponse(
+        preferences=state,
+        tasks=[budget, hotels, hotels],
+        missing_information=["destination"],
+        requires_clarification=True,
+        clarification_question="Para onde você vai?",
+    )
+    structured_model.invoke.return_value = plan
+
+    result = agent.plannerAgent(state)["Planner"]
+
+    assert result.tasks == [
+        hotels.model_copy(update={"dependencies": []}),
+        budget.model_copy(update={"dependencies": ["SEARCH_HOTELS"]}),
+    ]
+    assert result.model_dump(exclude={"tasks"}) == plan.model_dump(exclude={"tasks"})
+    assert plan.tasks == [budget, hotels, hotels]
+
+
 def test_planner_marks_unknown_preferences_and_returns_clarification(
     agent, structured_model
 ):

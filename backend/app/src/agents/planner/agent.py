@@ -2,6 +2,7 @@ import logging
 
 from langchain.messages import HumanMessage, SystemMessage
 
+from src.agents.planner.dependencies import resolve_plan_dependencies
 from src.agents.planner.prompt import PlannerPrompts
 from src.agents.planner.schemas import PlannerResponse, TravelPreferences
 from src.llm.factory import get_llm
@@ -54,14 +55,12 @@ def plannerAgent(state: TravelPreferences) -> dict:
     model = get_llm()
 
     try:
-        result = model.with_structured_output(
-            PlannerResponse
-        ).invoke(messages)
+        result = model.with_structured_output(PlannerResponse).invoke(messages)
 
         if not isinstance(result, PlannerResponse):
             raise ValueError("Invalid adjudication response")
 
-        return{"Planner": result}
+        return {"Planner": resolve_plan_dependencies(result)}
 
     except Exception:
         logger.exception("Adjudicator failed")

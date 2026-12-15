@@ -6,6 +6,7 @@ from langchain.messages import HumanMessage, SystemMessage
 from langchain_core.exceptions import LangChainException
 from openai import OpenAIError
 
+from src.agents.planner.dependencies import resolve_plan_dependencies
 from src.agents.planner.prompt import PlannerPrompts
 from src.agents.planner.schemas import PlannerResponse
 
@@ -22,7 +23,7 @@ def run_planner(request: str) -> PlannerResponse:
     response = get_llm().with_structured_output(PlannerResponse).invoke(messages)
     if not isinstance(response, PlannerResponse):
         raise TypeError("Invalid planner response")
-    return response
+    return resolve_plan_dependencies(response)
 
 
 def read_request() -> str:

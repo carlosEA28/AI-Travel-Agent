@@ -77,6 +77,13 @@ the model to respond in Brazilian Portuguese.
 The [playground](tests/scripts/playground.py) sends your text directly to the
 model using the [Planner prompt](src/agents/planner/prompt.py) and validates
 the output against [`PlannerResponse`](src/agents/planner/schemas.py).
+Both the playground and the Planner Agent use the same
+[dependency resolver](src/agents/planner/dependencies.py). It keeps the first
+description for each selected task type and replaces all model-supplied
+dependencies. Flight searches, hotel searches, and destination research can
+run in parallel. The itinerary depends on whichever of those tasks are present.
+Budget validation depends on the selected flight, hotel, and itinerary tasks.
+
 The agent tests call [`plannerAgent`](src/agents/planner/agent.py) with a
 `TravelPreferences` object.
 

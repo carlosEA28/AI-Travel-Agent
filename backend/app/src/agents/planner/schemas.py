@@ -53,9 +53,9 @@ class TravelPreferences(BaseModel):
         return self
 
 class PlannerTask(BaseModel):
-    task_type:TaskTypes
+    task_type: TaskTypes
     description: str
-    dependencies:list[str]
+    dependencies: list[str] = Field(default_factory=list)
 
     @field_validator("description")
     @classmethod

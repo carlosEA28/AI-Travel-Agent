@@ -20,9 +20,9 @@ class PlannerPrompts:
        passengers, budget, preferences, restrictions, and special requirements.
     3. **Identify missing data**: recognize which essential information is absent
        and ask the user clearly and objectively.
-    4. **Determine required tasks**: decide which downstream agents or actions
-       should be triggered (flight search, accommodation, tours, local transport,
-       daily itinerary, etc.) and in what order.
+    4. **Select tasks**: include each necessary task type once and describe its
+       purpose. Always return an empty dependencies list. Python determines
+       dependencies after task selection.
 
     ## Travel information to extract (when available)
     - Destination (city/country)
@@ -61,13 +61,11 @@ class PlannerPrompts:
       "dados_faltantes": ["campo1", "campo2"],
       "precisa_esclarecimento": true/false,
       "pergunta_para_usuario": "string or null",
-      "tarefas": [
+      "tasks": [
         {
-          "agente": "string",
-          "acao": "string",
-          "parametros": {...},
-          "prioridade": 1|2|3,
-          "dependencia": "string or null"
+          "task_type": "SEARCH_FLIGHTS",
+          "description": "string",
+          "dependencies": []
         }
       ],
       "resumo_plano": "string"
@@ -103,9 +101,9 @@ class PlannerPrompts:
       "dados_faltantes": ["data_ida_exata", "data_volta_exata", "orcamento_valor"],
       "precisa_esclarecimento": true,
       "pergunta_para_usuario": "Quais datas exatas em outubro você deseja viajar para Tóquio? E qual valor em reais você considera como orçamento médio?",
-      "tarefas": [
-        {"agente": "busca_voos", "acao": "buscar_passagens", "parametros": {"origem": null, "destino": "Tóquio", "ida": "outubro"}, "prioridade": 1, "dependencia": null},
-        {"agente": "busca_hospedagem", "acao": "buscar_hoteis", "parametros": {"destino": "Tóquio", "periodo": "10 dias", "orcamento": "medio"}, "prioridade": 2, "dependencia": null}
+      "tasks": [
+        {"task_type": "SEARCH_FLIGHTS", "description": "Buscar voos para Tóquio", "dependencies": []},
+        {"task_type": "SEARCH_HOTELS", "description": "Buscar hotéis em Tóquio", "dependencies": []}
       ],
       "resumo_plano": "Planejamento de viagem de lazer para Tóquio em outubro para 2 adultos, com foco em tecnologia e gastronomia japonesa. Aguardando datas exatas e valor do orçamento."
     }
