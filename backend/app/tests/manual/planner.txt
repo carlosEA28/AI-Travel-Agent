@@ -1,0 +1,8 @@
+Quero viajar de São Paulo a Barcelona de 10/06/2027 a 17/06/2027 com minha esposa. Pesquise o destino, procure voos de ida e volta e hotel, monte um roteiro diário e verifique se R$ 25.000 cobrem a viagem toda.
+Quero uma passagem só de ida para o Japão para uma pessoa.
+Só quero hotel em Paris para duas pessoas de 01/09/2027 a 06/09/2027.
+Procure voos somente de ida de São Paulo para Lisboa em 10/10/2027 para uma pessoa.
+Busque voos de ida e volta de São Paulo para Londres para dois adultos, ida em 25/12/2027 e volta em 15/12/2027.
+Quero apenas pesquisar Osaka. Quais são as principais atrações e comidas típicas?
+Como criar uma API REST em Go?
+exit
