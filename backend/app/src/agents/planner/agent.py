@@ -1,72 +1,36 @@
-import logging
+from collections.abc import Sequence
 
-from langchain.messages import HumanMessage, SystemMessage
-from pydantic import ValidationError
+from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 
 from src.agents.planner.prompt import PlannerPrompts
-from src.agents.planner.schemas import PlannerResponse, TravelPreferences
+from src.agents.planner.schemas import PlannerResponse
 from src.agents.planner.validation import validate_plan
 from src.llm.factory import get_llm
 
-logger = logging.getLogger(__name__)
 
-
-def plannerAgent(state: TravelPreferences) -> dict:
-    budget_scope = state.budget_scope or "null"
-    accommodation = (
-        state.accommodation.model_dump_json()
-        if state.accommodation is not None
-        else "null"
-    )
-    user_request = (
-        f"Origin: {state.origin or 'not informed'}. "
-        f"Destination: {state.destination or 'not informed'}. "
-        f"Departure date: {state.departure_date or 'not informed'}. "
-        f"Return date: {state.return_date or 'not informed'}. "
-        f"Duration: {state.duration_days or 'not informed'} days. "
-        f"Travelers: {state.travelers or 'not informed'}. "
-        f"Budget: {state.budget or 'not informed'} {state.currency or ''}. "
-        f"Budget scope: {budget_scope}. "
-        f"Interests: {', '.join(state.interests) if state.interests else 'not informed'}. "
-        f"Accommodation: {accommodation}. "
-        f"Travel purpose: {state.travel_purpose or 'null'}. "
-        f"Travel pace: {state.travel_pace or 'null'}."
-    )
-
+async def planner_agent(
+    user_text: str,
+    previous_plan: PlannerResponse | None = None,
+    history: Sequence[BaseMessage] | None = None,
+) -> PlannerResponse:
+    """Plan one turn. History contains only messages before the current request."""
     context = (
-        f"Origin: {state.origin or 'not informed'}; "
-        f"Destination: {state.destination or 'not informed'}; "
-        f"Dates: {state.departure_date or 'not informed'} to "
-        f"{state.return_date or 'not informed'}; "
-        f"Travelers: {state.travelers or 'not informed'}; "
-        f"Budget: {state.budget or 'not informed'} {state.currency or ''}; "
-        f"Budget scope: {budget_scope}; "
-        f"Interests: {', '.join(state.interests) if state.interests else 'not informed'}."
+        f"Previous plan: {previous_plan.model_dump_json()}"
+        if previous_plan is not None
+        else ""
     )
-
     messages = [
         SystemMessage(content=PlannerPrompts.PLANNER_SYSTEM_PROMPT),
+        *(history or ()),
         HumanMessage(
             content=PlannerPrompts.get_planner_prompt(
-                user_request=user_request,
-                context=context,
+                user_request=user_text, context=context
             )
         ),
     ]
+    model = get_llm(max_retries=0).with_structured_output(PlannerResponse)
 
-    model = get_llm()
-
-    try:
-        result = model.with_structured_output(PlannerResponse).invoke(messages)
-
-        if not isinstance(result, PlannerResponse):
-            raise TypeError("Invalid structured Planner response")
-
-        return {"Planner": validate_plan(result, requested=state)}
-
-    except ValidationError:
-        logger.exception("Malformed structured Planner response")
-        return {"Planner": None}
-    except Exception:
-        logger.exception("Planner failed")
-        return {"Planner": None}
+    response = await model.ainvoke(messages)
+    if not isinstance(response, PlannerResponse):
+        raise TypeError("Invalid structured Planner response")
+    return validate_plan(response, user_text=user_text)

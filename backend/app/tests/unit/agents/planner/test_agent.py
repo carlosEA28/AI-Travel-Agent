@@ -1,24 +1,14 @@
 import importlib
 import sys
-from datetime import date
-from decimal import Decimal
+from unittest.mock import AsyncMock
 
 import pytest
-from langchain.messages import HumanMessage, SystemMessage
-from pydantic import ValidationError
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
 from src.agents.planner.prompt import PlannerPrompts
-from src.agents.planner.schemas import (
-    AccommodationPreferences,
-    AccommodationType,
-    BudgetScope,
-    PlannerResponse,
-    PlannerTask,
-    TaskTypes,
-    TravelPace,
-    TravelPreferences,
-    TravelPurpose,
-)
+from src.agents.planner.schemas import PlannerResponse, TravelPreferences
+
+pytestmark = pytest.mark.asyncio
 
 
 @pytest.fixture
@@ -37,225 +27,119 @@ def agent(monkeypatch, mocker):
 
 @pytest.fixture
 def structured_model(agent):
-    # plannerAgent uses the synchronous LangChain invoke interface.
-    return agent.get_llm.return_value.with_structured_output.return_value
+    model = agent.get_llm.return_value.with_structured_output.return_value
+    model.ainvoke = AsyncMock()
+    return model
 
 
-def test_planner_invokes_structured_model_with_request_and_context(
-    agent, structured_model
-):
-    accommodation = AccommodationPreferences(
-        type=AccommodationType.HOTEL,
-        star_ratings=[4, 5],
-        location_preference="Boa Viagem",
-        breakfast_included=False,
-        amenities=["Wi-Fi", "piscina"],
-    )
-    state = TravelPreferences(
-        origin="São Paulo",
-        destination="Recife",
-        departure_date=date(2030, 6, 10),
-        return_date=date(2030, 6, 15),
-        duration_days=5,
-        travelers=2,
-        budget=Decimal("4500.75"),
-        budget_scope=BudgetScope.FLIGHTS,
-        currency="BRL",
-        interests=["praias", "história"],
-        accommodation=accommodation,
-        travel_purpose=TravelPurpose.LEISURE,
-        travel_pace=TravelPace.RELAXED,
-    )
-    plan = PlannerResponse(
-        preferences=state,
-        tasks=[
-            PlannerTask(
-                task_type=TaskTypes.SEARCH_FLIGHTS,
-                description="Buscar voos para Recife",
-                dependencies=[],
-            )
-        ],
+@pytest.fixture
+def plan():
+    return PlannerResponse(
+        preferences=TravelPreferences(destination="Recife"),
+        tasks=[],
         missing_information=[],
         requires_clarification=False,
     )
-    structured_model.invoke.return_value = plan
 
-    result = agent.plannerAgent(state)
 
-    agent.get_llm.assert_called_once_with()
+async def test_single_call_validates_original_text(
+    agent, structured_model, plan, mocker
+):
+    request = "  Quero viajar para Recife.\nSomos dois.  "
+    structured_model.ainvoke.return_value = plan
+    validate = mocker.spy(agent, "validate_plan")
+
+    result = await agent.planner_agent(request)
+
+    agent.get_llm.assert_called_once_with(max_retries=0)
     agent.get_llm.return_value.with_structured_output.assert_called_once_with(
         PlannerResponse
     )
-    expected_prompt = PlannerPrompts.get_planner_prompt(
-        user_request=(
-            "Origin: São Paulo. Destination: Recife. Departure date: 2030-06-10. "
-            "Return date: 2030-06-15. Duration: 5 days. Travelers: 2. "
-            "Budget: 4500.75 BRL. Budget scope: FLIGHTS. Interests: praias, história. "
-            f"Accommodation: {accommodation.model_dump_json()}. "
-            "Travel purpose: LEISURE. Travel pace: RELAXED."
-        ),
-        context=(
-            "Origin: São Paulo; Destination: Recife; Dates: 2030-06-10 to 2030-06-15; "
-            "Travelers: 2; Budget: 4500.75 BRL; Budget scope: FLIGHTS; "
-            "Interests: praias, história."
-        ),
-    )
-    structured_model.invoke.assert_called_once_with(
+    structured_model.ainvoke.assert_awaited_once_with(
         [
             SystemMessage(content=PlannerPrompts.PLANNER_SYSTEM_PROMPT),
-            HumanMessage(content=expected_prompt),
+            HumanMessage(
+                content=PlannerPrompts.get_planner_prompt(user_request=request)
+            ),
         ]
     )
-    assert result == {"Planner": plan}
+    validate.assert_called_once_with(plan, user_text=request)
+    assert isinstance(result, PlannerResponse)
+    assert result is validate.spy_return
 
 
-def test_planner_rebuilds_dependencies_after_structured_output(agent, structured_model):
-    state = TravelPreferences(
-        departure_date=date(2030, 6, 10),
-        duration_days=5,
+@pytest.mark.parametrize(
+    "with_plan,with_history", [(True, False), (False, True), (True, True)]
+)
+async def test_optional_context(agent, structured_model, plan, with_plan, with_history):
+    history = [HumanMessage(content="Vou a Recife"), AIMessage(content="Quando?")]
+    request = "Na verdade, vou a Salvador."
+    updated = plan.model_copy(
+        update={"preferences": TravelPreferences(destination="Salvador")}
+    )
+    structured_model.ainvoke.return_value = updated
+
+    result = await agent.planner_agent(
+        request,
+        previous_plan=plan if with_plan else None,
+        history=history if with_history else None,
+    )
+
+    structured_model.ainvoke.assert_awaited_once()
+    messages = structured_model.ainvoke.await_args.args[0]
+    assert messages[1:-1] == (history if with_history else [])
+    assert messages[-1].text.count(request) == 1
+    assert (plan.model_dump_json() in messages[-1].text) == with_plan
+    assert result.preferences.destination == "Salvador"
+
+
+async def test_propagates_failure_without_retry(agent, structured_model):
+    error = RuntimeError("provider failed")
+    structured_model.ainvoke.side_effect = error
+    with pytest.raises(RuntimeError) as exc:
+        await agent.planner_agent("Quero viajar")
+    assert exc.value is error
+    structured_model.ainvoke.assert_awaited_once()
+
+
+async def test_invalid_response_raises(agent, structured_model):
+    structured_model.ainvoke.return_value = None
+    with pytest.raises(TypeError, match="Invalid structured Planner response"):
+        await agent.planner_agent("Quero viajar")
+    structured_model.ainvoke.assert_awaited_once()
+
+
+@pytest.mark.parametrize(
+    ("message", "changes"),
+    [
+        ("Inclua um roteiro.", {}),
+        (
+            "Agora somos três e vamos para Salvador.",
+            {"travelers": 3, "destination": "Salvador"},
+        ),
+    ],
+)
+async def test_validation_keeps_updated_preferences(
+    agent, structured_model, plan, message, changes
+):
+    previous = TravelPreferences(
+        origin="São Paulo",
+        destination="Recife",
         travelers=2,
-        budget=Decimal("4500.75"),
+        budget=6000,
         currency="BRL",
     )
-    budget = PlannerTask(
-        task_type=TaskTypes.VALIDATE_BUDGET,
-        description="Check costs",
-        dependencies=["UNKNOWN"],
+    plan.preferences = previous.model_copy(deep=True)
+    updated = previous.model_copy(update=changes)
+    structured_model.ainvoke.return_value = plan.model_copy(
+        update={"preferences": updated.model_copy(deep=True)}
     )
-    hotels = PlannerTask(
-        task_type=TaskTypes.SEARCH_HOTELS,
-        description="Find hotels",
-        dependencies=["VALIDATE_BUDGET"],
-    )
-    plan = PlannerResponse(
-        preferences=state,
-        tasks=[budget, hotels, hotels],
-        missing_information=["destination"],
-        requires_clarification=True,
-        clarification_question="Para onde você vai?",
-    )
-    structured_model.invoke.return_value = plan
 
-    result = agent.plannerAgent(state)["Planner"]
+    result = await agent.planner_agent(message, previous_plan=plan)
 
-    assert result.tasks == [
-        hotels.model_copy(update={"dependencies": []}),
-        budget.model_copy(update={"dependencies": ["SEARCH_HOTELS"]}),
-    ]
-    assert result.model_dump(exclude={"tasks"}) == plan.model_dump(exclude={"tasks"})
-    assert plan.tasks == [budget, hotels, hotels]
-
-
-def test_planner_marks_unknown_preferences_and_returns_clarification(
-    agent, structured_model
-):
-    state = TravelPreferences(destination="Recife", interests=[])
-    plan = PlannerResponse(
-        preferences=state,
-        tasks=[],
-        missing_information=["departure_date", "return_date"],
-        requires_clarification=True,
-        clarification_question="Quando você vai e volta?",
-    )
-    structured_model.invoke.return_value = plan
-
-    assert agent.plannerAgent(state) == {"Planner": plan}
-
-    structured_model.invoke.assert_called_once()
-    system, human = structured_model.invoke.call_args.args[0]
-    assert system.content == PlannerPrompts.PLANNER_SYSTEM_PROMPT
-    assert "Origin: not informed. Destination: Recife." in human.content
-    assert "Departure date: not informed. Return date: not informed." in human.content
-    assert "Dates: not informed to not informed" in human.content
-    assert "Travelers: not informed" in human.content
-    assert "Budget: not informed" in human.content
-    assert "Budget scope: null" in human.content
-    assert "Interests: not informed" in human.content
+    assert result.preferences == updated
+    assert plan.preferences == previous
+    structured_model.ainvoke.assert_awaited_once()
     assert (
-        "Accommodation: null. Travel purpose: null. Travel pace: null." in human.content
+        plan.model_dump_json() in structured_model.ainvoke.await_args.args[0][-1].text
     )
-
-
-def test_factory_error_propagates(agent):
-    error = RuntimeError("Model unavailable")
-    agent.get_llm.side_effect = error
-
-    with pytest.raises(RuntimeError) as exc:
-        agent.plannerAgent(TravelPreferences(interests=[]))
-
-    assert exc.value is error
-
-
-@pytest.mark.parametrize("stage", ["configuration", "invocation"])
-def test_model_errors_are_logged_and_return_no_plan(
-    agent, structured_model, caplog, stage
-):
-    error = RuntimeError("Model failure")
-    if stage == "configuration":
-        agent.get_llm.return_value.with_structured_output.side_effect = error
-    else:
-        structured_model.invoke.side_effect = error
-
-    assert agent.plannerAgent(TravelPreferences(interests=[])) == {"Planner": None}
-    assert any(
-        record.exc_info and record.exc_info[1] is error for record in caplog.records
-    )
-
-
-def test_structured_output_validation_failure_returns_no_plan(
-    agent, structured_model, caplog
-):
-    def parse_invalid_response(messages):
-        return PlannerResponse.model_validate({"tasks": []})
-
-    structured_model.invoke.side_effect = parse_invalid_response
-
-    assert agent.plannerAgent(TravelPreferences(interests=[])) == {"Planner": None}
-    structured_model.invoke.assert_called_once()
-    assert "Malformed structured Planner response" in caplog.text
-    assert any(
-        record.exc_info and isinstance(record.exc_info[1], ValidationError)
-        for record in caplog.records
-    )
-
-
-@pytest.mark.parametrize("invalid_response", [None, {"tasks": []}, "invalid"])
-def test_unparsed_responses_are_rejected(
-    agent, structured_model, caplog, invalid_response
-):
-    structured_model.invoke.return_value = invalid_response
-
-    assert agent.plannerAgent(TravelPreferences(interests=[])) == {"Planner": None}
-    assert any(
-        record.exc_info and isinstance(record.exc_info[1], TypeError)
-        for record in caplog.records
-    )
-
-
-@pytest.mark.parametrize("end_day", [9, 15])
-def test_agent_preserves_user_conflicts_even_if_model_changes_dates(
-    agent, structured_model, end_day
-):
-    state = TravelPreferences(
-        destination="Recife",
-        departure_date=date(2030, 6, 10),
-        return_date=date(2030, 6, end_day),
-        duration_days=20,
-        interests=["Quero um roteiro de viagem"],
-    )
-    structured_model.invoke.return_value = PlannerResponse(
-        preferences=state.model_copy(update={"return_date": date(2030, 6, 30)}),
-        tasks=[
-            PlannerTask(
-                task_type=TaskTypes.BUILD_ITINERARY, description="Montar roteiro"
-            )
-        ],
-        missing_information=[],
-        requires_clarification=False,
-    )
-    result = agent.plannerAgent(state)["Planner"]
-    structured_model.invoke.assert_called_once()
-    assert result.preferences == state
-    assert result.requires_clarification
-    assert "datas" in result.clarification_question
-    assert result.tasks[0].task_type is TaskTypes.BUILD_ITINERARY

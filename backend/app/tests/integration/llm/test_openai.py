@@ -7,7 +7,7 @@ import pytest
     os.getenv("RUN_OPENAI_INTEGRATION") != "1",
     reason="Set RUN_OPENAI_INTEGRATION=1 to make a paid OpenAI API request",
 )
-@pytest.mark.asyncio
+@pytest.mark.asyncio(loop_scope="session")
 async def test_openai_response_and_token_usage():
     from src.llm.factory import get_llm
 
