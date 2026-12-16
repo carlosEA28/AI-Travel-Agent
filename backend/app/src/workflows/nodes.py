@@ -54,3 +54,18 @@ def clarification_node(
         "messages": [ai_msg],
         "status": TravelStatus.AWAITING_CLARIFICATION,
     }
+
+
+def plan_ready_node(state: TravelState) -> dict[str, TravelStatus]:
+    response = state.get("planner_response")
+
+    if not response:
+        raise ValueError("No planner response found")
+
+    if response.requires_clarification:
+        raise ValueError("Requires Clarification field has to be false")
+
+    if not response.tasks:
+        raise ValueError("No tasks were found")
+
+    return {"status": TravelStatus.PLAN_READY}
