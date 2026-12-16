@@ -101,3 +101,12 @@ class PlannerResponse(BaseModel):
     missing_information: list[str]
     requires_clarification: bool = Field(strict=True)
     clarification_question: str | None = None
+
+
+class PlannerTurn(PlannerResponse):
+    """Single-call planner output before reconciliation with the previous plan."""
+
+    new_trip: bool
+    replace_tasks: bool
+    cancelled_tasks: list[TaskTypes] = Field(default_factory=list)
+    clear_fields: list[str]

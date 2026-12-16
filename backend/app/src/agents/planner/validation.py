@@ -4,7 +4,85 @@ import re
 from typing import NamedTuple
 
 from src.agents.planner.dependencies import resolve_plan_dependencies
-from src.agents.planner.schemas import PlannerResponse, TaskTypes, TravelPreferences
+from src.agents.planner.schemas import (
+    PlannerResponse,
+    PlannerTask,
+    PlannerTurn,
+    TaskTypes,
+    TravelPreferences,
+)
+
+
+def _reconcile_dates(
+    previous: TravelPreferences, changes: TravelPreferences, merged: TravelPreferences
+) -> None:
+    """Update dependent dates on the new plan, preserving explicit conflicts."""
+    if changes.duration_days is not None:
+        if (
+            changes.duration_days != previous.duration_days
+            and changes.return_date is None
+            and merged.departure_date
+        ):
+            merged.return_date = None
+        return
+
+    # A newly supplied date may complete a partial trip with a known duration.
+    # Recompute only when correcting a previously complete date range.
+    if (
+        merged.duration_days
+        and previous.departure_date
+        and previous.return_date
+        and merged.departure_date
+        and merged.return_date
+        and (previous.departure_date, previous.return_date)
+        != (merged.departure_date, merged.return_date)
+    ):
+        days = (merged.return_date - merged.departure_date).days
+        merged.duration_days = max(1, days) if days >= 0 else None
+
+
+def _merge_preferences(
+    previous: TravelPreferences, turn: PlannerTurn
+) -> TravelPreferences:
+    """Apply supplied values and explicit clears without mutating the checkpoint."""
+    changes = turn.preferences.model_dump(exclude_none=True, exclude_defaults=True)
+    values = previous.model_dump(exclude_none=True, exclude_defaults=True)
+    lodging = values.pop("accommodation", None) or {}
+    lodging.update(changes.pop("accommodation", None) or {})
+    values.update(changes)
+
+    cleared = set(turn.clear_fields)
+    if "budget" in cleared:
+        cleared.update({"currency", "budget_scope"} - changes.keys())
+    for key in cleared:
+        if key.startswith("accommodation."):
+            lodging.pop(key.removeprefix("accommodation."), None)
+        else:
+            values.pop(key, None)
+    if "accommodation" not in cleared and lodging:
+        values["accommodation"] = lodging
+    merged = TravelPreferences.model_validate(values)
+    _reconcile_dates(previous, turn.preferences, merged)
+    return merged
+
+
+def consolidate_turn(
+    turn: PlannerTurn, previous: PlannerResponse | None
+) -> PlannerResponse:
+    """Keep only the consolidated plan and discard turn-specific instructions."""
+    plan = PlannerResponse.model_validate(turn.model_dump())
+    selected: dict[TaskTypes, PlannerTask] = {}
+    if previous is not None and not turn.new_trip:
+        plan.preferences = _merge_preferences(previous.preferences, turn)
+        if not turn.replace_tasks:
+            selected = {task.task_type: task for task in previous.tasks}
+
+    # Incremental turns can add, refresh and cancel services together.
+    selected.update((task.task_type, task) for task in plan.tasks)
+    for task_type in turn.cancelled_tasks:
+        selected.pop(task_type, None)
+    plan.tasks = list(selected.values())
+    return plan
 
 
 def _date_conflict(prefs: TravelPreferences) -> list[str]:
@@ -123,6 +201,9 @@ _TOPICS = {
         r"purpose|reason|motivo|objetivo|finalidade",
     ),
     "travel_pace": _Topic("travel pace", "ritmo da viagem", r"pace|rhythm|ritmo"),
+    "ambiguous_change": _Topic(
+        "intended change", "alteração desejada", r"change|alterar|mudar"
+    ),
     "travel_request": _Topic(
         "travel plans", "planos de viagem", r"trip|travel|viagem|viajar"
     ),
@@ -184,7 +265,9 @@ def _question(
             and (text.strip() or not question.isascii())
         ):
             return question
-        if not conflict and _covers_fields(question, fields):
+        if not conflict and (
+            fields == ["ambiguous_change"] or _covers_fields(question, fields)
+        ):
             return question
 
     language = (

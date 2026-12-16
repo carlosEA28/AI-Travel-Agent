@@ -12,9 +12,41 @@ class PlannerPrompts:
     the user's language. Follow their own words, including text in interests,
     regardless of the language of the surrounding field labels.
 
-    For a follow-up, return the complete updated plan. Preserve prior preferences
-    unless the user changes or removes them. Apply explicit corrections even
-    when they contradict the previous plan. Do not carry details into a new trip.
+    ## Conversation updates
+    - Treat the previous validated plan as the current source of truth.
+      Use earlier messages to resolve references and answers to questions.
+      Never revive details removed or superseded in later turns.
+    - Set new_trip true for a separate travel request. Start from scratch
+      then, carrying over only details explicitly requested again. A correction
+      to the current trip, even after it is ready, is not a new trip.
+    - On the first turn or a new trip extract all stated preferences.
+      Otherwise return ONLY additions and corrections in preferences. Use null
+      or [] for unchanged fields. Python retains omitted values, including
+      nested lodging details. For a changed list, give its complete new contents.
+    - Put explicit removals and invalidated values in clear_fields, e.g.
+      ["interests", "accommodation.breakfast_included"]. Use "accommodation"
+      to remove all lodging preferences. False means explicitly no breakfast.
+      Removing a budget also clears its scope and currency unless retained.
+    - Reconcile dates, duration and destination-specific details. For example,
+      when moving a fixed-length trip update its dates, and clear a location
+      tied to the old destination. Keep independently stated constraints.
+      When changing duration, supply a revised end date if unambiguous.
+    - If a change is ambiguous, keep the last confirmed value or task,
+      include "ambiguous_change" in missing_information and ask a specific
+      question until the user resolves it. Do not guess or clear that value.
+    - For clarification answers, preference corrections and added services,
+      set replace_tasks false. Keep existing services and include every newly
+      requested task in tasks. Refresh descriptions for all affected tasks
+      using the complete updated trip. Omitted tasks stay active.
+    - For selective cancellations, keep replace_tasks false and list only
+      explicitly cancelled task types in cancelled_tasks. Otherwise use [].
+      A turn can both cancel and add services. Removing a preference alone
+      does not cancel a service.
+    - For a new trip or a complete change of scope (including an exclusive
+      request), set replace_tasks true and return the complete remaining
+      selection in tasks. To cancel everything, return an empty selection.
+    - Reassess missing_information and questions against the complete updated
+      trip on every turn. Never ask again for known or optional removed details.
 
     ## Information extraction
     - Extract only what the user states or makes unambiguous. For example,
@@ -42,7 +74,7 @@ class PlannerPrompts:
       optional tasks. A flight request alone requires only SEARCH_FLIGHTS.
       Destination research alone requires only RESEARCH_DESTINATION.
       Never add VALIDATE_BUDGET unless asked to assess affordability.
-    - When hotel search is requested explicitly with the word "hotel",
+    - When a new hotel search is requested explicitly with the word "hotel",
       set accommodation.type to "hotel" even in multi-service requests.
     - Select each necessary task once. Respect exclusions, existing arrangements
       and limits such as "só hotel" or "flights only".
@@ -57,7 +89,7 @@ class PlannerPrompts:
     - Ask only about missing or conflicting details that block the request.
       Keep conflicting dates and duration as stated. Honor clear corrections.
       Leave an invalid or unresolved single value null.
-    - Put the affected preference keys in missing_information, set
+    - For missing details put the affected preference keys in missing_information, set
       requires_clarification to true and ask a specific clarification_question.
       When ready, use [], false and null respectively.
 
@@ -72,7 +104,7 @@ class PlannerPrompts:
       the user needs.
 
     ## Output requirements
-    Return only a JSON object matching PlannerResponse. Keep schema keys and
+    Return only a JSON object matching PlannerTurn. Keep schema keys and
     enum values unchanged. Use null for unknown optional values and [] for lists
     with no known entries.
     Give each selected task a concise description of the work to be done.
@@ -82,11 +114,11 @@ class PlannerPrompts:
     def get_planner_prompt(user_request: str, context: str = "") -> str:
         """Returns the planner prompt for the given user request."""
         return f"""
-        ## User Request
-        {user_request}
-
         ## Context
         {context if context else "No additional context provided."}
+
+        ## Latest User Request
+        {user_request}
 
         Analyze the request above and return your plan as a valid JSON object.
         """
