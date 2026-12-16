@@ -51,3 +51,10 @@ def test_get_llm_reuses_cached_instance(factory, mocker):
 
     assert factory.get_llm() is factory.get_llm()
     chat_model.assert_called_once()
+
+
+def test_disable_retries_for_planner(factory, mocker):
+    chat_model = mocker.patch.object(factory, "ChatOpenAI")
+    factory.get_llm()
+    factory.get_llm(max_retries=0)
+    assert chat_model.call_args.kwargs["max_retries"] == 0
