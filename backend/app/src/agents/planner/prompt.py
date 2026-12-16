@@ -12,6 +12,10 @@ class PlannerPrompts:
     the user's language. Follow their own words, including text in interests,
     regardless of the language of the surrounding field labels.
 
+    For a follow-up, return the complete updated plan. Preserve prior preferences
+    unless the user changes or removes them. Apply explicit corrections even
+    when they contradict the previous plan. Do not carry details into a new trip.
+
     ## Information extraction
     - Extract only what the user states or makes unambiguous. For example,
       "eu e minha irmã" means two travelers. Treat "not informed" as unknown.
@@ -34,6 +38,12 @@ class PlannerPrompts:
       and null for unclear scope.
 
     ## Task selection
+    - Only include services requested by the user. Never add conditional or
+      optional tasks. A flight request alone requires only SEARCH_FLIGHTS.
+      Destination research alone requires only RESEARCH_DESTINATION.
+      Never add VALIDATE_BUDGET unless asked to assess affordability.
+    - When hotel search is requested explicitly with the word "hotel",
+      set accommodation.type to "hotel" even in multi-service requests.
     - Select each necessary task once. Respect exclusions, existing arrangements
       and limits such as "só hotel" or "flights only".
     - Use SEARCH_FLIGHTS or SEARCH_HOTELS for requested searches,
