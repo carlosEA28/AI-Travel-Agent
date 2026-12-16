@@ -1,29 +1,10 @@
 """Interactive Planner playground. Each request uses the configured OpenAI model."""
 
+import asyncio
 from time import perf_counter
 
-from langchain.messages import HumanMessage, SystemMessage
 from langchain_core.exceptions import LangChainException
 from openai import OpenAIError
-
-from src.agents.planner.prompt import PlannerPrompts
-from src.agents.planner.schemas import PlannerResponse
-from src.agents.planner.validation import validate_plan
-
-
-def run_planner(request: str) -> PlannerResponse:
-    # Load settings only when the user submits a request.
-    from src.llm.factory import get_llm
-
-    # plannerAgent takes TravelPreferences. Use its template directly for raw text.
-    messages = [
-        SystemMessage(content=PlannerPrompts.PLANNER_SYSTEM_PROMPT),
-        HumanMessage(content=PlannerPrompts.get_planner_prompt(user_request=request)),
-    ]
-    response = get_llm().with_structured_output(PlannerResponse).invoke(messages)
-    if not isinstance(response, PlannerResponse):
-        raise TypeError("Invalid planner response")
-    return validate_plan(response, user_text=request)
 
 
 def read_request() -> str:
@@ -37,7 +18,7 @@ def read_request() -> str:
     return "\n".join(lines).strip()
 
 
-def main() -> None:
+async def _main() -> None:
     print("AI Travel Agent — Planner Playground")
     print("Type 'exit' to quit.\n")
 
@@ -51,7 +32,9 @@ def main() -> None:
 
             start = perf_counter()
             try:
-                response = run_planner(request)
+                from src.agents.planner.agent import planner_agent
+
+                response = await planner_agent(request)
             except (OpenAIError, LangChainException, ValueError, TypeError) as exc:
                 # Provider errors can contain credentials or other sensitive data.
                 output = f"Planner error: {type(exc).__name__}"
@@ -61,6 +44,10 @@ def main() -> None:
             print(f"\n{output}\n\nExecution time: {elapsed:.2f}s\n")
     except EOFError, KeyboardInterrupt:
         print()
+
+
+def main() -> None:
+    asyncio.run(_main())
 
 
 if __name__ == "__main__":
