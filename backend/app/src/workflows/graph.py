@@ -1,8 +1,9 @@
 from langgraph.graph.state import END, START, CompiledStateGraph, StateGraph
 
-from workflows.edges import route_after_planner
-from workflows.nodes import clarification_node, plan_ready_node, planner_node
-from workflows.state import TravelState
+from src.memory.checkpointer import get_checkpointer
+from src.workflows.edges import route_after_planner
+from src.workflows.nodes import clarification_node, plan_ready_node, planner_node
+from src.workflows.state import TravelState
 
 
 def build_travel_graph() -> CompiledStateGraph:
@@ -28,4 +29,4 @@ def build_travel_graph() -> CompiledStateGraph:
     graph.add_edge("clarification_node", END)
     graph.add_edge("plan_ready_node", END)
 
-    return graph.compile()
+    return graph.compile(checkpointer=get_checkpointer())

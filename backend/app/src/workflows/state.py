@@ -1,10 +1,10 @@
 from enum import StrEnum
-from typing import Annotated, TypedDict
+from typing import Annotated, NotRequired, TypedDict
 
 from langchain_core.messages import AnyMessage
+from langgraph.graph.message import add_messages
 
 from src.agents.planner.schemas import PlannerResponse
-from langgraph.graph.message import add_messages
 
 
 class TravelStatus(StrEnum):
@@ -14,6 +14,6 @@ class TravelStatus(StrEnum):
 
 
 class TravelState(TypedDict):
-    messages: Annotated[list[AnyMessage],add_messages]
-    planner_response: PlannerResponse | None
-    status: TravelStatus
+    messages: Annotated[list[AnyMessage], add_messages]
+    planner_response: NotRequired[PlannerResponse | None]
+    status: NotRequired[TravelStatus]

@@ -1,7 +1,8 @@
+from langchain_core.messages import AIMessage, HumanMessage
+
 from src.agents.planner.agent import planner_agent
 from src.agents.planner.schemas import PlannerResponse
 from src.workflows.state import TravelState, TravelStatus
-from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
 
 async def planner_node(state: TravelState) -> dict[str, PlannerResponse | TravelStatus]:
@@ -41,9 +42,6 @@ def clarification_node(
 
     if not response or not response.requires_clarification:
         raise ValueError("No planner response found")
-
-    if response.requires_clarification != True:
-        raise ValueError("Requires Clarification field has to be true")
 
     if response.clarification_question is None or response.clarification_question == "":
         raise ValueError("Response field is required")
