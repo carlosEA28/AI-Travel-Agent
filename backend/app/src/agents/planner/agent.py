@@ -28,7 +28,7 @@ async def planner_agent(
             )
         ),
     ]
-    model = get_llm(max_retries=0).with_structured_output(PlannerTurn)
+    model = get_llm(max_retries=3).with_structured_output(PlannerTurn)
 
     response = await model.ainvoke(messages)
     if not isinstance(response, PlannerTurn):
