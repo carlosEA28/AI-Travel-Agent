@@ -1,0 +1,9 @@
+Design a single high-fidelity mobile screen for AI Travel Agent, 390 × 844 portrait for iOS and Android. Show just the screen, without a device frame, code, presentation or commentary. All visible copy must be in US English. Use USD for this scenario. People can start by voice or text even if they have no destination in mind.
+
+Use the Living Line direction, inspired by urban walking maps. Background #F5F8F2, white input, headings #122F2B, supporting copy #4E625C. The primary button is #006457 with white text. Reserve #DAF58C with dark ink for changed details. Manrope 700 at 34/40 for the question and 20/26 for sections. Public Sans at 17/25 for body, 14/20 for supporting copy, 16/22 semibold for actions.
+
+Use 20-unit margins. Between header and question, draw a single green 2-unit curved line linking an open circle to a solid stop within 72 units of height. Align its endpoint with the question. A white input area, 112 high, has a green outline, radius 16 and a Speak button at bottom right with radius 12. Use open rows for suggestions. Avoid photos, literal maps and any suggestion of mandatory steps.
+
+Use “New trip” and a Preferences control at the top. Ask “What trip do you have in mind?” Label the input “Your message”, use “I’d like a beach trip in September…” as its hint and pair a microphone icon with “Speak”. Give both entry methods equal visibility. Below, show three tappable lines that fill the input. Use “Find destinations under $1,000”, “Plan a relaxed itinerary” and “Compare flights and hotels”. Bottom navigation has icons and labels Assistant, Explore and Trips, with Assistant selected.
+
+Respect safe areas, 48 × 48 touch targets and larger type. No keyboard, results, progress percentages, robot avatar, AI sparkles, carousel or repeated cards. Keep this visual language across subsequent screens.
