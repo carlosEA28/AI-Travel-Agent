@@ -4,7 +4,7 @@ import { Fonts, ThemeColor } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 export type ThemedTextProps = TextProps & {
-  type?: 'default' | 'title' | 'small' | 'smallBold' | 'subtitle' | 'link' | 'linkPrimary' | 'code';
+  type?: 'default' | 'title' | 'small' | 'smallBold' | 'subtitle' | 'link' | 'linkPrimary' | 'code' | 'displayQuestion' | 'headlineLg' | 'titleMd' | 'bodyLg' | 'bodyMd' | 'labelAction' | 'labelSm';
   themeColor?: ThemeColor;
 };
 
@@ -53,5 +53,49 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.mono,
     fontWeight: Platform.select({ android: 700 }) ?? 500,
     fontSize: 12,
+  },
+  // Linha Viva typography (Manrope display / Public Sans conversation)
+  displayQuestion: {
+    fontSize: 34,
+    lineHeight: 40,
+    fontWeight: '700',
+    letterSpacing: -0.5,
+    textAlign: 'center' as const,
+  },
+  headlineLg: {
+    fontSize: 26,
+    lineHeight: 32,
+    fontWeight: '700',
+    letterSpacing: -0.3,
+  },
+  titleMd: {
+    fontSize: 20,
+    lineHeight: 26,
+    fontWeight: '700',
+    letterSpacing: -0.2,
+  },
+  bodyLg: {
+    fontSize: 17,
+    lineHeight: 25,
+    fontWeight: '400',
+    letterSpacing: 0,
+  },
+  bodyMd: {
+    fontSize: 15,
+    lineHeight: 22,
+    fontWeight: '400',
+    letterSpacing: 0,
+  },
+  labelAction: {
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: '600',
+    letterSpacing: 0,
+  },
+  labelSm: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '600',
+    letterSpacing: 0,
   },
 });
