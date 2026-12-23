@@ -1,5 +1,7 @@
 """Derive Planner dependencies from selected task types only."""
 
+
+
 from src.agents.planner.schemas import PlannerResponse, PlannerTask, TaskTypes
 
 # Prerequisites precede their dependents. Independent tasks can run in parallel.
@@ -41,3 +43,5 @@ def resolve_task_dependencies(tasks: list[PlannerTask]) -> list[PlannerTask]:
 def resolve_plan_dependencies(plan: PlannerResponse) -> PlannerResponse:
     """Return a new plan without modifying the structured model response."""
     return plan.model_copy(update={"tasks": resolve_task_dependencies(plan.tasks)})
+
+
