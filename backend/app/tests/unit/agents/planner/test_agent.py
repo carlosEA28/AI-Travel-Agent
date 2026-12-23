@@ -6,7 +6,7 @@ import pytest
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
 from src.agents.planner.prompt import PlannerPrompts
-from src.agents.planner.schemas import PlannerResponse, TravelPreferences
+from src.agents.planner.schemas import PlannerResponse, PlannerTurn, TravelPreferences
 
 pytestmark = pytest.mark.asyncio
 
@@ -32,6 +32,12 @@ def structured_model(agent):
     return model
 
 
+def as_turn(plan):
+    return PlannerTurn(
+        **plan.model_dump(), new_trip=False, replace_tasks=False, clear_fields=[]
+    )
+
+
 @pytest.fixture
 def plan():
     return PlannerResponse(
@@ -46,14 +52,14 @@ async def test_single_call_validates_original_text(
     agent, structured_model, plan, mocker
 ):
     request = "  Quero viajar para Recife.\nSomos dois.  "
-    structured_model.ainvoke.return_value = plan
+    structured_model.ainvoke.return_value = as_turn(plan)
     validate = mocker.spy(agent, "validate_plan")
 
     result = await agent.planner_agent(request)
 
-    agent.get_llm.assert_called_once_with(max_retries=0)
+    agent.get_llm.assert_called_once_with(max_retries=3)
     agent.get_llm.return_value.with_structured_output.assert_called_once_with(
-        PlannerResponse
+        PlannerTurn
     )
     structured_model.ainvoke.assert_awaited_once_with(
         [
@@ -77,7 +83,7 @@ async def test_optional_context(agent, structured_model, plan, with_plan, with_h
     updated = plan.model_copy(
         update={"preferences": TravelPreferences(destination="Salvador")}
     )
-    structured_model.ainvoke.return_value = updated
+    structured_model.ainvoke.return_value = as_turn(updated)
 
     result = await agent.planner_agent(
         request,
@@ -131,8 +137,8 @@ async def test_validation_keeps_updated_preferences(
     )
     plan.preferences = previous.model_copy(deep=True)
     updated = previous.model_copy(update=changes)
-    structured_model.ainvoke.return_value = plan.model_copy(
-        update={"preferences": updated.model_copy(deep=True)}
+    structured_model.ainvoke.return_value = as_turn(
+        plan.model_copy(update={"preferences": TravelPreferences(**changes)})
     )
 
     result = await agent.planner_agent(message, previous_plan=plan)
