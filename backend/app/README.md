@@ -1,9 +1,43 @@
 # AI Travel Agent
 
-The Planner organizes travel preferences, identifies missing details, and
-proposes tasks such as searching for flights and hotels, researching the
-destination, building an itinerary, and checking the budget. It does not yet
-run searches or make bookings.
+The backend turns a conversation into a travel plan. Try it in the
+[terminal](#conversational-playground) or send a [chat request](#chat-api).
+The mobile app does not call this endpoint yet.
+
+## Trip planning flow
+
+[![A chat turn opens a thread, updates the plan and returns either a clarification question or a plan after checking the reply.](docs/trip-planning.png)](docs/trip-planning.svg)
+
+[Full diagram with step descriptions](docs/trip-planning.svg) ·
+[Interactive Archify diagram](docs/trip-planning.html) ·
+[Editable source](docs/trip-planning.json)
+
+To explore the interactive version, open `backend/app/docs/trip-planning.html`
+in a browser. On GitHub, select **Download raw file** first. The downloaded
+file works offline without a running server or an Archify installation.
+
+1. The [chat service](src/api/services/ChatService.py) creates or resumes a
+   thread and gives the new message a unique ID.
+2. The [planner](src/agents/planner/agent.py) reads the conversation and
+   previous plan. It merges corrections, adds or cancels tasks and
+   [checks the details](src/agents/planner/validation.py) for conflicts.
+3. The [workflow](src/workflows/graph.py) returns a clarification question
+   when details are missing. Otherwise, it checks that tasks exist and the
+   [response agent](src/agents/response/agent.py) explains the updated plan.
+4. The service checks that the reply belongs to this turn. It rejects
+   empty replies, tool calls and replies to another message.
+
+### What a ready plan means
+
+The [dependency resolver](src/agents/planner/dependencies.py) orders proposed
+tasks. Flight, hotel and destination research can run independently. The
+itinerary depends on selected research tasks, and the budget check uses the
+selected flight, hotel and itinerary tasks. Execution, live searches and
+bookings are still pending.
+
+To edit the diagram, restore the project skills with `npx skills install --frozen-lockfile`
+from the repository root. Edit [the workflow JSON](docs/trip-planning.json)
+and update its source references when the backend changes.
 
 ## Setup
 
@@ -24,101 +58,67 @@ OPENAI_API_KEY=<your-api-key>
 OPENAI_MODEL=<model-that-supports-structured-outputs>
 ```
 
-## Planner Playground
+## Chat API
 
-Try travel requests in your terminal without starting the server.
-**Each request calls the OpenAI API and may incur charges**, even when
-integration tests are disabled.
+Start FastAPI from `backend/app` with the settings above.
+
+```bash
+uv run uvicorn src.main:app --reload
+```
+
+Open [Swagger UI](http://127.0.0.1:8000/docs) or send a request from another
+terminal. **Chat requests and playground messages call OpenAI and may incur charges.**
+
+```bash
+curl -sS http://127.0.0.1:8000/api/v1/chat \
+  -H 'Content-Type: application/json' \
+  -d '{"message":"Find flights to Rome for two people."}'
+```
+
+The [response](src/api/schemas/ChatResponse.py) includes `message`, `thread_id`,
+`status` and the current `preferences`. For a follow-up, replace the example
+UUID below with the returned `thread_id`. Omit it to start another trip.
+
+```bash
+curl -sS http://127.0.0.1:8000/api/v1/chat \
+  -H 'Content-Type: application/json' \
+  -d '{"thread_id":"8e1250cc-d791-4730-b62c-916efe3fb1ba","message":"From São Paulo on 15 July 2027."}'
+```
+
+| Status | What to do next |
+| --- | --- |
+| `awaiting_clarification` | Answer the question in `message` using the same thread ID. |
+| `plan_ready` | Review the reply and preferences. Send changes in the same thread. |
+
+The [checkpointer](src/memory/checkpointer.py) keeps history in memory.
+Threads are local to one process and disappear on restart or reload.
+
+## Conversational playground
+
+Run the [playground](scripts/playground.py) without starting FastAPI.
 
 ```bash
 uv run python -m scripts.playground
 ```
 
-```text
-AI Travel Agent — Planner Playground
-Type 'exit' to quit.
+The playground prints the assistant's reply and elapsed time. End a line
+with a comma to continue typing. Messages share the active thread.
 
-You: Find flights to Rome for my girlfriend and me,
-and we have a budget of 15,000 BRL for a seven-day trip.
-```
-
-End a line with a comma to continue typing on the next line. The playground
-treats each request independently, so include the original details when
-adding new information. Type `exit` to quit.
-
-The terminal displays the JSON under `Planner response` and the elapsed time
-under `Execution time`. In this example, the Planner asks for the departure
-city and date. The Planner asks questions in the user's language.
-
-```json
-{
-  "preferences": {
-    "origin": null,
-    "destination": "Rome",
-    "departure_date": null,
-    "return_date": null,
-    "duration_days": 7,
-    "budget": "15000",
-    "budget_scope": null,
-    "currency": "BRL",
-    "travelers": 2,
-    "interests": [],
-    "accommodation": null,
-    "travel_purpose": null,
-    "travel_pace": null
-  },
-  "tasks": [
-    {
-      "task_type": "SEARCH_FLIGHTS",
-      "description": "Find flights to Rome",
-      "dependencies": []
-    }
-  ],
-  "missing_information": ["origin", "departure_date"],
-  "requires_clarification": true,
-  "clarification_question": "Which city are you leaving from, and when do you plan to depart?"
-}
-```
-
-The [playground](tests/scripts/playground.py) sends your text directly to the
-model using the [Planner prompt](src/agents/planner/prompt.py) and validates
-the output against [`PlannerResponse`](src/agents/planner/schemas.py).
-The [semantic checks](src/agents/planner/validation.py) keep selected tasks
-when details are missing or contradictory. A return before departure or a
-duration that disagrees with the dates prompts a question. Duration counts
-elapsed days, with one day for a same-day visit. Malformed structured output,
-such as an impossible calendar date, fails parsing separately.
-
-The model supplies localized questions. Python can repair missing or
-off-topic questions in English and Portuguese without another model call.
-
-Both the playground and the Planner Agent use the same
-[dependency resolver](src/agents/planner/dependencies.py). It keeps the first
-description for each selected task type and replaces all model-supplied
-dependencies. Flight searches, hotel searches, and destination research can
-run in parallel. The itinerary depends on whichever of those tasks are present.
-Budget validation depends on the selected flight, hotel, and itinerary tasks.
-
-The agent tests call [`plannerAgent`](src/agents/planner/agent.py) with a
-`TravelPreferences` object.
-
-## FastAPI server
-
-```bash
-uv run uvicorn src.main:app --env-file .env --reload
-```
-
-Open the [interactive API documentation](http://127.0.0.1:8000/docs).
-The server does not yet expose an HTTP endpoint for the Planner.
+| Commands | Purpose |
+| --- | --- |
+| `/new`, `/thread`, `/threads`, `/switch <thread_id>` | Start, identify, list or switch conversations. |
+| `/history`, `/state` | Inspect messages or the current workflow state. |
+| `/debug` | Toggle workflow details after each turn. |
+| `/help`, `/exit` | Show commands or discard sessions and quit. |
 
 ## Run tests without API calls
 
-The unit tests use mock models. Run the Planner tests alone or the full
+The unit tests use mock models. Run the API tests alone or the full
 suite with live integrations disabled.
 
 ```bash
-# Run the Planner schema and agent unit tests
-uv run pytest tests/unit/agents/planner
+# Run the route and chat service tests
+uv run pytest tests/unit/api
 
 # Run the full suite and show why live tests were skipped
 RUN_OPENAI_INTEGRATION=0 uv run pytest tests -rs

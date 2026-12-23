@@ -1,0 +1,401 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "layout": {
+    "mode": "auto"
+  },
+  "meta": {
+    "title": "AI Travel Agent \u00b7 One chat turn",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "output": "docs/trip-planning.html",
+    "repository": {
+      "url": "https://github.com/carlosEA28/AI-Travel-Agent",
+      "revision": "8ee229cf1aea0467aa1eeeb009f66b6c2b168e63"
+    }
+  },
+  "lanes": [
+    {
+      "id": "api",
+      "label": "Chat API"
+    },
+    {
+      "id": "graph",
+      "label": "Travel planner"
+    },
+    {
+      "id": "stop",
+      "label": "Invalid output",
+      "variant": "exception"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "chat",
+      "lane": "api",
+      "type": "external",
+      "label": "POST /api/v1/chat",
+      "sublabel": "Message + optional ID",
+      "detail": "A caller sends a message and can include a thread UUID.",
+      "sources": [
+        {
+          "path": "backend/app/src/main.py",
+          "line": 6,
+          "end_line": 11
+        },
+        {
+          "path": "backend/app/src/api/routes/chat.py",
+          "line": 9,
+          "end_line": 23
+        },
+        {
+          "path": "backend/app/src/api/schemas/ChatRequest.py",
+          "line": 6,
+          "end_line": 8
+        }
+      ]
+    },
+    {
+      "id": "thread",
+      "lane": "api",
+      "type": "backend",
+      "label": "Open thread",
+      "sublabel": "New or resumed",
+      "detail": "ChatService creates a UUID if needed. Each message gets its own ID. LangGraph keeps prior turns in process memory.",
+      "sources": [
+        {
+          "path": "backend/app/src/api/services/ChatService.py",
+          "line": 15,
+          "end_line": 25
+        },
+        {
+          "path": "backend/app/src/workflows/graph.py",
+          "line": 40,
+          "end_line": 40
+        },
+        {
+          "path": "backend/app/src/memory/checkpointer.py",
+          "line": 20,
+          "end_line": 38
+        }
+      ]
+    },
+    {
+      "id": "plan",
+      "lane": "graph",
+      "type": "backend",
+      "label": "Update plan",
+      "sublabel": "History + preferences",
+      "detail": "The planner reads the latest message and earlier conversation, merges structured changes with the prior plan and validates the result.",
+      "sources": [
+        {
+          "path": "backend/app/src/workflows/nodes.py",
+          "line": 21,
+          "end_line": 42
+        },
+        {
+          "path": "backend/app/src/agents/planner/agent.py",
+          "line": 31,
+          "end_line": 37
+        }
+      ]
+    },
+    {
+      "id": "route",
+      "lane": "graph",
+      "type": "backend",
+      "label": "Need details?",
+      "sublabel": "Planner decision",
+      "detail": "The planner flags whether the traveler needs to answer another question.",
+      "sources": [
+        {
+          "path": "backend/app/src/workflows/edges.py",
+          "line": 11,
+          "end_line": 19
+        }
+      ]
+    },
+    {
+      "id": "ready",
+      "lane": "graph",
+      "type": "backend",
+      "label": "Confirm tasks",
+      "sublabel": "plan_ready",
+      "detail": "The graph requires at least one task and no open clarification. The response agent writes a reply using the current and previous plans.",
+      "sources": [
+        {
+          "path": "backend/app/src/workflows/nodes.py",
+          "line": 65,
+          "end_line": 77
+        },
+        {
+          "path": "backend/app/src/workflows/nodes.py",
+          "line": 80,
+          "end_line": 101
+        }
+      ]
+    },
+    {
+      "id": "ask",
+      "lane": "graph",
+      "type": "messagebus",
+      "label": "Ask traveler",
+      "sublabel": "awaiting_clarification",
+      "detail": "The question becomes the assistant message. A follow-up request with the same thread ID continues the conversation.",
+      "sources": [
+        {
+          "path": "backend/app/src/workflows/nodes.py",
+          "line": 45,
+          "end_line": 62
+        },
+        {
+          "path": "backend/app/src/api/services/ChatService.py",
+          "line": 15,
+          "end_line": 25
+        }
+      ]
+    },
+    {
+      "id": "check",
+      "lane": "api",
+      "type": "backend",
+      "label": "Check reply",
+      "sublabel": "Match this turn",
+      "detail": "The last message must be nonempty assistant text without tool calls. The latest human message must match this request.",
+      "sources": [
+        {
+          "path": "backend/app/src/api/services/ChatService.py",
+          "line": 27,
+          "end_line": 40
+        }
+      ]
+    },
+    {
+      "id": "send",
+      "lane": "api",
+      "type": "external",
+      "label": "Return reply",
+      "sublabel": "HTTP 200",
+      "detail": "The caller gets the message, thread ID, status and preferences.",
+      "sources": [
+        {
+          "path": "backend/app/src/api/services/ChatService.py",
+          "line": 42,
+          "end_line": 49
+        },
+        {
+          "path": "backend/app/src/api/routes/chat.py",
+          "line": 12,
+          "end_line": 23
+        }
+      ]
+    },
+    {
+      "id": "fail",
+      "lane": "stop",
+      "type": "security",
+      "label": "Reject reply",
+      "sublabel": "ValueError",
+      "detail": "An invalid or mismatched assistant turn stops the service before it builds a response.",
+      "sources": [
+        {
+          "path": "backend/app/src/api/services/ChatService.py",
+          "line": 31,
+          "end_line": 40
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "chat-thread",
+      "from": "chat",
+      "to": "thread",
+      "label": "Dispatch",
+      "role": "main",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "backend/app/src/api/routes/chat.py",
+          "line": 18,
+          "end_line": 23
+        }
+      ]
+    },
+    {
+      "id": "thread-plan",
+      "from": "thread",
+      "to": "plan",
+      "label": "Add turn",
+      "role": "main",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "backend/app/src/api/services/ChatService.py",
+          "line": 20,
+          "end_line": 25
+        },
+        {
+          "path": "backend/app/src/workflows/graph.py",
+          "line": 25,
+          "end_line": 25
+        }
+      ]
+    },
+    {
+      "id": "plan-route",
+      "from": "plan",
+      "to": "route",
+      "label": "Validate",
+      "role": "main",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "backend/app/src/workflows/graph.py",
+          "line": 27,
+          "end_line": 34
+        }
+      ]
+    },
+    {
+      "id": "route-ready",
+      "from": "route",
+      "to": "ready",
+      "label": "No",
+      "role": "main",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "backend/app/src/workflows/graph.py",
+          "line": 27,
+          "end_line": 34
+        },
+        {
+          "path": "backend/app/src/workflows/nodes.py",
+          "line": 65,
+          "end_line": 77
+        }
+      ]
+    },
+    {
+      "id": "route-ask",
+      "from": "route",
+      "to": "ask",
+      "label": "Yes",
+      "role": "branch",
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "backend/app/src/workflows/graph.py",
+          "line": 27,
+          "end_line": 36
+        }
+      ]
+    },
+    {
+      "id": "ready-check",
+      "from": "ready",
+      "to": "check",
+      "label": "Draft reply",
+      "role": "main",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "backend/app/src/workflows/graph.py",
+          "line": 37,
+          "end_line": 38
+        },
+        {
+          "path": "backend/app/src/api/services/ChatService.py",
+          "line": 27,
+          "end_line": 32
+        }
+      ]
+    },
+    {
+      "id": "ask-check",
+      "from": "ask",
+      "to": "check",
+      "label": "Question",
+      "role": "branch",
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "backend/app/src/workflows/graph.py",
+          "line": 36,
+          "end_line": 36
+        },
+        {
+          "path": "backend/app/src/api/services/ChatService.py",
+          "line": 27,
+          "end_line": 32
+        }
+      ]
+    },
+    {
+      "id": "check-send",
+      "from": "check",
+      "to": "send",
+      "label": "Valid",
+      "role": "main",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "backend/app/src/api/services/ChatService.py",
+          "line": 39,
+          "end_line": 49
+        }
+      ]
+    },
+    {
+      "id": "check-fail",
+      "from": "check",
+      "to": "fail",
+      "label": "Invalid",
+      "role": "error",
+      "variant": "security",
+      "citations": [
+        {
+          "path": "backend/app/src/api/services/ChatService.py",
+          "line": 31,
+          "end_line": 40
+        }
+      ]
+    }
+  ],
+  "mainPath": [
+    "chat",
+    "thread",
+    "plan",
+    "route",
+    "ready",
+    "check",
+    "send"
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Where the app starts",
+      "items": [
+        "The Expo home screen still shows starter content.",
+        "The chat flow starts with a direct API call."
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Continuing a trip",
+      "items": [
+        "Send the same thread ID with the next answer.",
+        "Restarting the process clears in-memory history."
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "What ready means",
+      "items": [
+        "The planner has tasks and can explain the plan.",
+        "This graph ends before searches or bookings run."
+      ]
+    }
+  ]
+}
