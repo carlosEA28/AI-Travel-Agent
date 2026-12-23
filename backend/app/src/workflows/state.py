@@ -17,3 +17,4 @@ class TravelState(TypedDict):
     messages: Annotated[list[AnyMessage], add_messages]
     planner_response: NotRequired[PlannerResponse | None]
     status: NotRequired[TravelStatus]
+    previous_plan: PlannerResponse | None
