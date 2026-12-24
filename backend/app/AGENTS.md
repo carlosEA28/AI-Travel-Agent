@@ -29,11 +29,23 @@ The Ruff and mypy commands are available through the project's dev dependencies;
 
 ## Workflow: issue to PR
 
-1. Read the issue and only the relevant code. Use available specification skills (such as `grill-with-docs` and `to-spec`) when useful; do not assume a skill is installed.
-2. For a nontrivial feature, draft concise `spec.md`, `plan.md`, and `tasks.md` under `specs/<issue-id>/` (create that directory only as needed). State acceptance criteria, dependencies, risks, and validation. Propose an ADR under `docs/adr/` only for a consequential architectural decision.
-3. **Wait for human approval of the spec before implementing.** For tiny fixes, propose a short plan instead of generating boilerplate.
-4. Implement the smallest complete change. Delegate tests before production changes when following TDD; keep work within the approved scope.
-5. Run relevant deterministic checks, inspect the diff, and report results, unresolved risks, and any checks not run. Prepare a PR only after validation; never merge or deploy without explicit human approval.
+1. Read the issue and relevant code only. Use `grill-me` when requirements or trade-offs need clarification, then `to-spec` to produce a focused specification. Follow each skill's own output conventions.
+2. Spec artifacts: **if `to-spec` defines or creates an output location, use it**. Otherwise write `spec.md`, `plan.md`, and `tasks.md` under `docs/specs/<issue-id>/` (create directories only as needed). Include acceptance criteria, technical approach, and verification; avoid unnecessary boilerplate. Propose an ADR in `docs/adr/` only for consequential architecture decisions.
+3. **Wait for human approval before implementation.** For tiny fixes, a short plan may suffice.
+4. Delegate TDD test creation to the Testing Worker using `tdd` **before** production implementation. Main Agent implements production code to satisfy the tests; never authors or modifies test files.
+5. Run focused tests and local checks. Use `code-review` once the change is ready; address material findings, and rerun relevant checks. Delegate PR preparation to the Utility Worker with `pr` when useful.
+6. Open a PR only after verification, report actual command results and unresolved risks, and require human approval before merge or deployment.
+
+## Skills
+
+Use installed skills on demand, reading their instructions rather than duplicating their procedures here. Never assume they are present or invent their behavior.
+
+- `grill-me`: clarify underspecified requests and important decisions before freezing the spec.
+- `to-spec`: create a concise implementable spec; honor its output directory if defined, otherwise use `docs/specs/<issue-id>/`.
+- `tdd`: Testing Worker owns initial failing tests, regression coverage, and later test maintenance.
+- `code-review`: review the completed diff against the spec and backend invariants before PR.
+- `pr`: Utility Worker prepares the PR title, description, evidence, and issue link.
+- Orca `orchestration`: Main Agent delegates and collects worker results when available.
 
 ## Orca roles and delegation
 
