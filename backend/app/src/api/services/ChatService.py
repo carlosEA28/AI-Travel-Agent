@@ -88,9 +88,7 @@ class ChatService:
             done = response.model_dump(mode="json", include={"status", "preferences"})
         except Exception:  # noqa: BLE001
             # Provider errors may contain private data. Cancellation still propagates.
-            yield event(
-                StreamEventType.ERROR, message="Unable to complete the chat response."
-            )
+            yield StreamEvent.error(thread_id)
             return
 
         if not fragments:
