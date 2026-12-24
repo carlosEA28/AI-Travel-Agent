@@ -60,12 +60,18 @@ Use installed skills on demand, reading their instructions rather than duplicati
 
 ## Orca roles and delegation
 
-Choose **four roles, three model tiers**. Model names are examples, not automatic configuration: verify available models and the actual selected worker model in Orca. Prefer the most capable available Codex model for the Main Agent (for example, GPT-6.3 Astra if available) and a capable intermediate model from the latest generation for both testing and medium-complexity code (for example, GPT-6.2 Sol if available). Do **not** launch multiple top-tier Codex workers for routine delegation.
+Choose **four roles, three model tiers** using a **generation-aware capability policy**, not pinned model IDs. At delegation time, inspect the models actually offered by the connected Orca provider, when this information is available:
 
-- **Main Agent — top-tier Codex:** owns the interview, specification, architecture, orchestration, and complex production implementation. May execute checks but **must not author or edit test files**.
-- **Testing Worker — intermediate Codex:** owns all unit/integration test creation and maintenance, including the initial failing tests for TDD. Does **not** edit production code.
+1. **Top tier:** choose the most capable available coding/reasoning model for the Main Agent (illustrative families: Claude Opus, Codex Astra).
+2. **Intermediate tier:** choose the capable mid-tier coding model from the newest available generation for the Testing Worker and Intermediate Coding Worker (illustrative families: Claude Sonnet, Codex Sol). Prioritize coding/testing reliability over the newest version number alone.
+3. **Free tier:** choose a reliable free OpenCode model for mechanical and very small tasks.
+
+Examples indicate **model families/roles**, not permanent identifiers or verified current rankings. New releases may change the actual choices. Do not infer capability from model names alone. Never silently fall back from intermediate/free to the most expensive model: if the tier cannot be verified or selected, disclose it and ask for an explicit configuration/selection. Check the worker model reported by Orca where possible; the instructions here do not configure Orca automatically.
+
+- **Main Agent — top-tier available Codex:** owns the interview, specification, architecture, orchestration, and complex production implementation. May execute checks but **must not author or edit test files**.
+- **Testing Worker — latest-generation capable intermediate Codex:** owns all unit/integration test creation and maintenance, including the initial failing tests for TDD. Does **not** edit production code.
 - **Utility Worker — good free OpenCode model:** handles extremely easy, bounded work such as simple types/enums, mechanical edits, documentation, task updates, and PR descriptions. For types/enums, follow an approved contract; do not invent schemas or make design decisions. Does not edit test files.
-- **Intermediate Coding Worker — the same intermediate Codex model tier as Testing:** handles changes beyond the reliable capability of the free OpenCode worker but not difficult enough to justify the top-tier Main Agent. Keep this worker's tasks bounded, such as localized business logic or contained refactors. Does not edit test files.
+- **Intermediate Coding Worker — same latest-generation intermediate Codex tier as Testing:** handles changes beyond the reliable capability of the free OpenCode worker but not difficult enough to justify the top-tier Main Agent. Keep this worker's tasks bounded, such as localized business logic or contained refactors. Does not edit test files.
 
 Routing order: free OpenCode for trivial work → intermediate Codex for moderate work/tests → top-tier Main Agent for architectural or complex work. Do not spawn a new top-tier worker if an intermediate worker is sufficient. The Main Agent is the only orchestrator; workers do not independently spawn workers.
 
