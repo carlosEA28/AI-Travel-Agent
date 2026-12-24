@@ -174,37 +174,3 @@ npx expo start
 npx expo lint
 npx tsc --noEmit
 ```
-
-## 🤝 Collaborators
-
-Special thank you for all people that contributed to this project.
-
-<table>
-  <tr>
-    <td align="center">
-      <a href="#">
-        <img src="https://avatars.githubusercontent.com/u/61896274?v=4" width="100px;" alt="Fernanda Kipper Profile Picture"/><br>
-        <sub><b>Fernanda Kipper</b></sub>
-      </a>
-    </td>
-  </tr>
-</table>
-
-## 📫 Contribute
-
-Here you will explain how other developers can contribute to the project. For example, explaining how to create branches, which patterns to follow, and how to open a pull request:
-
-1. `git clone https://github.com/carlosEA28/AI-Travel-Agent.git`
-2. `git checkout -b feature/NAME`
-3. Follow commit patterns
-4. Open a Pull Request explaining the problem solved or feature made; if it exists, append a screenshot of visual modifications and wait for the review!
-
-### Documentations that might help
-
-[📝 How to create a Pull Request](https://www.atlassian.com/br/git/tutorials/making-a-pull-request)
-
-[💾 Commit pattern](https://gist.github.com/joshbuchea/6f47e86d2510bce28f8e7f42ae84c716)
-
-## 📃 License
-
-This project is under [MIT](./LICENSE) license.
