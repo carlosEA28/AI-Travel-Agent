@@ -1,120 +1,155 @@
-# AI Travel Agent
+# AI Travel Agent — Backend 💻
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/header/surface.svg?title=AI+Travel+Agent+—+Backend&subtitle=FastAPI+%2B+LangGraph+API+for+conversational+travel+planning&mode=dark" />
+    <img alt="AI Travel Agent — Backend" src="https://shieldcn.dev/header/surface.svg?title=AI+Travel+Agent+—+Backend&subtitle=FastAPI+%2B+LangGraph+API+for+conversational+travel+planning&mode=light" />
+  </picture>
+</p>
+
+<p align="center">
+  <a href="#about">About</a> •
+  <a href="#tech">Technologies</a> •
+  <a href="#started">Getting Started</a> •
+  <a href="#routes">API Endpoints</a> •
+  <a href="#tests">Tests</a> •
+  <a href="#colab">Collaborators</a> •
+  <a href="#contribute">Contribute</a>
+</p>
+
+<p align="center"><b>The backend turns a conversation into a travel plan. Try it in the terminal or send a chat request.</b></p>
+
+<p align="center">
+  <a href="https://github.com/carlosEA28/AI-Travel-Agent/stargazers">
+    <img src="https://shieldcn.dev/github/stars/carlosEA28/AI-Travel-Agent.svg?variant=secondary" alt="GitHub stars" />
+  </a>
+  <a href="https://github.com/carlosEA28/AI-Travel-Agent/network/members">
+    <img src="https://shieldcn.dev/github/forks/carlosEA28/AI-Travel-Agent.svg?variant=secondary" alt="GitHub forks" />
+  </a>
+  <a href="https://github.com/carlosEA28/AI-Travel-Agent/blob/main/LICENSE">
+    <img src="https://shieldcn.dev/github/license/carlosEA28/AI-Travel-Agent.svg?variant=secondary" alt="License" />
+  </a>
+  <a href="https://github.com/carlosEA28/AI-Travel-Agent/commits/main">
+    <img src="https://shieldcn.dev/github/last-commit/carlosEA28/AI-Travel-Agent.svg?variant=secondary" alt="Last commit" />
+  </a>
+  <a href="https://www.python.org/">
+    <img src="https://shieldcn.dev/badge/Python-3.14+-blue.svg?logo=python&variant=secondary" alt="Python 3.14+" />
+  </a>
+  <a href="https://fastapi.tiangolo.com/">
+    <img src="https://shieldcn.dev/badge/FastAPI-0055F5.svg?logo=fastapi&variant=secondary" alt="FastAPI" />
+  </a>
+</p>
+
+<details>
+<summary>Table of Contents</summary>
+
+- [📌 About](#about)
+- [💻 Technologies](#tech)
+- [🚀 Getting Started](#started)
+  - [Prerequisites](#prerequisites)
+  - [Cloning](#cloning)
+  - [Environment Variables](#environment-variables)
+  - [Starting](#starting)
+- [📍 API Endpoints](#routes)
+- [🧪 Tests](#tests)
+- [🤝 Collaborators](#colab)
+- [📫 Contribute](#contribute)
+
+</details>
+
+## 📌 About
 
 The backend turns a conversation into a travel plan. Try it in the
 [terminal](#conversational-playground) or send a [chat request](#chat-api).
 The mobile app does not call this endpoint yet.
 
-## Trip planning flow
+## 💻 Technologies
 
-[![A chat turn opens a thread, updates the plan and returns either a clarification question or a plan after checking the reply.](docs/trip-planning.png)](docs/trip-planning.svg)
+The following tools were used in the construction of the project:
 
-[Full diagram with step descriptions](docs/trip-planning.svg) ·
-[Interactive Archify diagram](docs/trip-planning.html) ·
-[Editable source](docs/trip-planning.json)
+- [Python](https://www.python.org/) — 3.14+
+- [uv](https://docs.astral.sh/uv/) — Python package manager
+- [FastAPI](https://fastapi.tiangolo.com/) — web framework
+- [LangChain](https://python.langchain.com/) & [LangGraph](https://langchain-ai.github.io/langgraph/) — LLM orchestration and stateful workflows
+- [Pydantic](https://docs.pydantic.dev/) — data validation and settings
+- [OpenAI](https://openai.com/) — language model provider
 
-To explore the interactive version, open `backend/app/docs/trip-planning.html`
-in a browser. On GitHub, select **Download raw file** first. The downloaded
-file works offline without a running server or an Archify installation.
+## 🚀 Getting Started
 
-1. The [chat service](src/api/services/ChatService.py) creates or resumes a
-   thread and gives the new message a unique ID.
-2. The [planner](src/agents/planner/agent.py) reads the conversation and
-   previous plan. It merges corrections, adds or cancels tasks and
-   [checks the details](src/agents/planner/validation.py) for conflicts.
-3. The [workflow](src/workflows/graph.py) returns a clarification question
-   when details are missing. Otherwise, it checks that tasks exist and the
-   [response agent](src/agents/response/agent.py) explains the updated plan.
-4. The service checks that the reply belongs to this turn. It rejects
-   empty replies, tool calls and replies to another message.
+Here you describe how to run the project locally.
 
-### What a ready plan means
+### Prerequisites
 
-The [dependency resolver](src/agents/planner/dependencies.py) orders proposed
-tasks. Flight, hotel and destination research can run independently. The
-itinerary depends on selected research tasks, and the budget check uses the
-selected flight, hotel and itinerary tasks. Execution, live searches and
-bookings are still pending.
+Here you list all prerequisites necessary for running the project:
 
-To edit the diagram, restore the project skills with `npx skills install --frozen-lockfile`
-from the repository root. Edit [the workflow JSON](docs/trip-planning.json)
-and update its source references when the backend changes.
+- [Python 3.14+](https://www.python.org/)
+- [uv](https://docs.astral.sh/uv/)
+- [Git](https://git-scm.com/)
 
-## Setup
+### Cloning
 
-Use Python 3.14 or later and `uv`. Run all commands from `backend/app`, the
-directory containing [pyproject.toml](pyproject.toml).
+How to clone the project:
 
 ```bash
-uv sync --locked
+git clone https://github.com/carlosEA28/AI-Travel-Agent.git
+cd AI-Travel-Agent/backend/app
 ```
 
-The [unit tests](#run-tests-without-api-calls) run without credentials.
-To use the playground, start the server, or run live integration tests, set
-the following variables in your environment or in `backend/app/.env`.
-Replace the placeholders and keep the file out of Git.
+### Environment Variables
+
+Use the `.env.example` as reference to create your configuration file `.env` with your credentials:
 
 ```dotenv
 OPENAI_API_KEY=<your-api-key>
 OPENAI_MODEL=<model-that-supports-structured-outputs>
 ```
 
-## Chat API
+### Starting
 
-Start FastAPI from `backend/app` with the settings above.
+Run all commands from `backend/app/`, the directory containing `pyproject.toml`.
 
 ```bash
+uv sync --locked
 uv run uvicorn src.main:app --reload
 ```
 
-Open [Swagger UI](http://127.0.0.1:8000/docs) or send a request from another
-terminal. **Chat requests and playground messages call OpenAI and may incur charges.**
+Open [Swagger UI](http://127.0.0.1:8000/docs) or send a request from another terminal. **Chat requests and playground messages call OpenAI and may incur charges.**
 
-```bash
-curl -sS http://127.0.0.1:8000/api/v1/chat \
-  -H 'Content-Type: application/json' \
-  -d '{"message":"Find flights to Rome for two people."}'
+## 📍 API Endpoints
+
+Here you can list the main routes of the API, and what are their expected request bodies.
+
+| Route | Description |
+|-------|-------------|
+| `POST /api/v1/chat` | Creates or resumes a travel planning conversation thread |
+
+### POST /api/v1/chat
+
+**REQUEST**
+```json
+{
+  "message": "Find flights to Rome for two people.",
+  "thread_id": "8e1250cc-d791-4730-b62c-916efe3fb1ba"
+}
 ```
 
-The [response](src/api/schemas/ChatResponse.py) includes `message`, `thread_id`,
-`status` and the current `preferences`. For a follow-up, replace the example
-UUID below with the returned `thread_id`. Omit it to start another trip.
-
-```bash
-curl -sS http://127.0.0.1:8000/api/v1/chat \
-  -H 'Content-Type: application/json' \
-  -d '{"thread_id":"8e1250cc-d791-4730-b62c-916efe3fb1ba","message":"From São Paulo on 15 July 2027."}'
+**RESPONSE**
+```json
+{
+  "message": "...",
+  "thread_id": "8e1250cc-d791-4730-b62c-916efe3fb1ba",
+  "status": "awaiting_clarification",
+  "preferences": {}
+}
 ```
 
-| Status | What to do next |
-| --- | --- |
-| `awaiting_clarification` | Answer the question in `message` using the same thread ID. |
-| `plan_ready` | Review the reply and preferences. Send changes in the same thread. |
+Statuses:
+- `awaiting_clarification` — answer the question in `message` using the same thread ID.
+- `plan_ready` — review the reply and preferences. Send changes in the same thread.
 
-The [checkpointer](src/memory/checkpointer.py) keeps history in memory.
-Threads are local to one process and disappear on restart or reload.
+## 🧪 Tests
 
-## Conversational playground
-
-Run the [playground](scripts/playground.py) without starting FastAPI.
-
-```bash
-uv run python -m scripts.playground
-```
-
-The playground prints the assistant's reply and elapsed time. End a line
-with a comma to continue typing. Messages share the active thread.
-
-| Commands | Purpose |
-| --- | --- |
-| `/new`, `/thread`, `/threads`, `/switch <thread_id>` | Start, identify, list or switch conversations. |
-| `/history`, `/state` | Inspect messages or the current workflow state. |
-| `/debug` | Toggle workflow details after each turn. |
-| `/help`, `/exit` | Show commands or discard sessions and quit. |
-
-## Run tests without API calls
-
-The unit tests use mock models. Run the API tests alone or the full
-suite with live integrations disabled.
+The unit tests use mock models. Run the API tests alone or the full suite with live integrations disabled.
 
 ```bash
 # Run the route and chat service tests
@@ -124,23 +159,36 @@ uv run pytest tests/unit/api
 RUN_OPENAI_INTEGRATION=0 uv run pytest tests -rs
 ```
 
-## OpenAI integration tests
+## 🤝 Collaborators
 
-**These commands make live API calls and may incur charges.**
-Set `RUN_OPENAI_INTEGRATION=1` only for the command you want to run.
+Special thank you for all people that contributed to this project.
 
-The [Planner tests](tests/integration/agents/planner/test_planner.py) cover
-complete and incomplete requests, hotel-only and flight-only searches,
-informal Portuguese, conflicting details, prompt injection, and requests
-unrelated to travel.
+<table>
+  <tr>
+    <td align="center">
+      <a href="#">
+        <img src="https://avatars.githubusercontent.com/u/61896274?v=4" width="100px;" alt="Fernanda Kipper Profile Picture"/><br>
+        <sub><b>Fernanda Kipper</b></sub>
+      </a>
+    </td>
+  </tr>
+</table>
 
-```bash
-RUN_OPENAI_INTEGRATION=1 uv run pytest tests/integration/agents/planner
-```
+## 📫 Contribute
 
-The [model test](tests/integration/llm/test_openai.py) checks the response
-and prints token usage metadata.
+Here you will explain how other developers can contribute to the project:
 
-```bash
-RUN_OPENAI_INTEGRATION=1 uv run pytest -s tests/integration/llm/test_openai.py
-```
+1. `git clone https://github.com/carlosEA28/AI-Travel-Agent.git`
+2. `git checkout -b feature/NAME`
+3. Follow commit patterns
+4. Open a Pull Request explaining the problem solved or feature made; if it exists, append a screenshot of visual modifications and wait for the review!
+
+### Documentations that might help
+
+[📝 How to create a Pull Request](https://www.atlassian.com/br/git/tutorials/making-a-pull-request)
+
+[💾 Commit pattern](https://gist.github.com/joshbuchea/6f47e86d2510bce28f8e7f42ae84c716)
+
+## 📃 License
+
+This project is under [MIT](./LICENSE) license.

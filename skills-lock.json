@@ -15,6 +15,13 @@
       "sourceType": "well-known",
       "sourceUrl": "https://archify.si",
       "wellKnownDigest": "sha256:ed54abcadd593165c95973a05f84c6a6eab048fd8e50d53221be36aed1c50686"
+    },
+    "shieldcn-badges": {
+      "commit": "57feb8695c29d4dd3a43c8ad75909029661d0c2d",
+      "computedHash": "c421a80f3ff6d736264d927d40e4c5d3384aab5e6681ba2da663cb34daef71dd",
+      "skillPath": "skills/shieldcn-badges/SKILL.md",
+      "source": "jal-co/shieldcn",
+      "sourceType": "github"
     }
   },
   "version": 2
