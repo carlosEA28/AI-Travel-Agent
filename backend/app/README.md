@@ -158,3 +158,11 @@ uv run pytest tests/unit/api
 # Run the full suite and show why live tests were skipped
 RUN_OPENAI_INTEGRATION=0 uv run pytest tests -rs
 ```
+
+To run the offline streaming tests, start in `backend/app` and install the locked dependencies with `uv sync --locked`.
+
+```bash
+RUN_OPENAI_INTEGRATION=0 uv run pytest tests/integration/api/test_chat_stream.py -q
+```
+
+Each test starts and stops its own local Uvicorn server. The tests send real HTTP requests to verify incremental SSE delivery, thread continuity, isolation and cancellation on disconnect. Deterministic model doubles keep the tests offline, so you can run them without OpenAI credentials.
