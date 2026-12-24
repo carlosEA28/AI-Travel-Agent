@@ -47,6 +47,17 @@ Use installed skills on demand, reading their instructions rather than duplicati
 - `pr`: Utility Worker prepares the PR title, description, evidence, and issue link.
 - Orca `orchestration`: Main Agent delegates and collects worker results when available.
 
+## Git & Worktree Policy
+
+- Use one feature branch and one Orca worktree per issue.
+- Create branches from the latest main.
+- Name branches feat/issue-<number> or fix/issue-<number>.
+- All workers for an issue operate within its assigned worktree.
+- Never commit directly to main.
+- Open a pull request targeting main.
+- Do not merge, delete branches, or remove worktrees
+  without human approval.
+
 ## Orca roles and delegation
 
 - **Main Agent — advanced Codex:** owns specification, architecture, orchestration, and production implementation. It may run tests but **must not author or edit test files**.
