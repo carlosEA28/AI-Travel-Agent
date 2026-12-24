@@ -29,7 +29,7 @@ The Ruff and mypy commands are available through the project's dev dependencies;
 
 ## Workflow: issue to PR
 
-1. Read the issue and relevant code only. Use `grill-me` when requirements or trade-offs need clarification, then `to-spec` to produce a focused specification. Follow each skill's own output conventions.
+1. Read the issue and relevant code only. **Before generating any spec or plan, invoke `grill-me` and interview the human.** Ask focused questions about requirements, acceptance criteria, edge cases, constraints, and meaningful trade-offs. Wait for answers; do not silently fill gaps or run `to-spec` early. After the interview is complete, invoke `to-spec` and follow its output conventions. If `grill-me` is unavailable, ask the questions directly and wait for answers.
 2. Spec artifacts: **if `to-spec` defines or creates an output location, use it**. Otherwise write `spec.md`, `plan.md`, and `tasks.md` under `docs/specs/<issue-id>/` (create directories only as needed). Include acceptance criteria, technical approach, and verification; avoid unnecessary boilerplate. Propose an ADR in `docs/adr/` only for consequential architecture decisions.
 3. **Wait for human approval before implementation.** For tiny fixes, a short plan may suffice.
 4. Delegate TDD test creation to the Testing Worker using `tdd` **before** production implementation. Main Agent implements production code to satisfy the tests; never authors or modifies test files.
@@ -40,7 +40,7 @@ The Ruff and mypy commands are available through the project's dev dependencies;
 
 Use installed skills on demand, reading their instructions rather than duplicating their procedures here. Never assume they are present or invent their behavior.
 
-- `grill-me`: clarify underspecified requests and important decisions before freezing the spec.
+- `grill-me`: **mandatory first step** for each new feature/issue; interview the human and resolve uncertainties **before** `to-spec`.
 - `to-spec`: create a concise implementable spec; honor its output directory if defined, otherwise use `docs/specs/<issue-id>/`.
 - `tdd`: Testing Worker owns initial failing tests, regression coverage, and later test maintenance.
 - `code-review`: review the completed diff against the spec and backend invariants before PR.
@@ -60,12 +60,16 @@ Use installed skills on demand, reading their instructions rather than duplicati
 
 ## Orca roles and delegation
 
-- **Main Agent — advanced Codex:** owns specification, architecture, orchestration, and production implementation. It may run tests but **must not author or edit test files**.
-- **Testing Worker — intermediate Codex:** exclusively owns writing, updating, and maintaining tests, including TDD's initial failing test. Must not edit production code.
-- **Utility Worker — low-cost OpenCode:** documentation, task tracking, commit/PR descriptions; no architectural decisions.
-- **Simple Coding Worker — economical OpenCode:** small, clearly scoped production-code changes; no test-file edits or parallel edits to the same files.
-- Use the Orca `orchestration` skill to delegate and collect worker results **only if it is available**. Send each worker a clear goal, relevant paths, acceptance criteria, and expected output; avoid dumping full chat history. If orchestration or a required worker is unavailable, report the blocker instead of silently doing that worker's work.
-- Delegate only when it saves effort. Keep one owner per file and integrate worker changes deliberately. Limit automatic repair to two attempts before escalating.
+Choose **four roles, three model tiers**. Model names are examples, not automatic configuration: verify available models and the actual selected worker model in Orca. Prefer the most capable available Codex model for the Main Agent (for example, GPT-6.3 Astra if available) and a capable intermediate model from the latest generation for both testing and medium-complexity code (for example, GPT-6.2 Sol if available). Do **not** launch multiple top-tier Codex workers for routine delegation.
+
+- **Main Agent — top-tier Codex:** owns the interview, specification, architecture, orchestration, and complex production implementation. May execute checks but **must not author or edit test files**.
+- **Testing Worker — intermediate Codex:** owns all unit/integration test creation and maintenance, including the initial failing tests for TDD. Does **not** edit production code.
+- **Utility Worker — good free OpenCode model:** handles extremely easy, bounded work such as simple types/enums, mechanical edits, documentation, task updates, and PR descriptions. For types/enums, follow an approved contract; do not invent schemas or make design decisions. Does not edit test files.
+- **Intermediate Coding Worker — the same intermediate Codex model tier as Testing:** handles changes beyond the reliable capability of the free OpenCode worker but not difficult enough to justify the top-tier Main Agent. Keep this worker's tasks bounded, such as localized business logic or contained refactors. Does not edit test files.
+
+Routing order: free OpenCode for trivial work → intermediate Codex for moderate work/tests → top-tier Main Agent for architectural or complex work. Do not spawn a new top-tier worker if an intermediate worker is sufficient. The Main Agent is the only orchestrator; workers do not independently spawn workers.
+
+Use the Orca `orchestration` skill to delegate and collect results **only when available**. Give each worker a clear objective, relevant file paths, acceptance criteria, expected output, and allowed edit scope—not the entire chat. If the selected worker/model cannot be configured or confirmed, report that instead of pretending that model was used. Maintain one owner per file; avoid overlapping edits and parallel conflicts. Delegate only when worthwhile and limit automated repair to two attempts before escalation.
 
 ## Backend invariants
 
