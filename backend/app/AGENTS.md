@@ -77,6 +77,28 @@ Routing order: free OpenCode for trivial work → intermediate Codex for moderat
 
 Use the Orca `orchestration` skill to delegate and collect results **only when available**. Give each worker a clear objective, relevant file paths, acceptance criteria, expected output, and allowed edit scope—not the entire chat. If the selected worker/model cannot be configured or confirmed, report that instead of pretending that model was used. Maintain one owner per file; avoid overlapping edits and parallel conflicts. Delegate only when worthwhile and limit automated repair to two attempts before escalation.
 
+## Mandatory Simplification Pass
+
+After implementation and before code review, inspect the
+entire diff and evaluate:
+
+- Can this implementation be simpler?
+- Can any abstraction be removed?
+- Are all new files necessary?
+- Are all new classes necessary?
+- Is there unnecessary duplication?
+- Can nested logic be simplified?
+- Are existing utilities being reused?
+- Is the implementation easy to explain?
+- Is any code solving a problem outside the current issue?
+
+Apply justified simplifications while preserving behavior.
+
+Delegate test execution to the Testing Worker after changes.
+
+Do not reduce readability, correctness, maintainability,
+or safety merely to decrease line count.
+
 ## Backend invariants
 
 - Preserve the chat API contract (`POST /api/v1/chat`, thread identity, response status, and preferences) unless the approved spec explicitly changes it.
