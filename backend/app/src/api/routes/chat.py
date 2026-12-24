@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import aclosing
 from typing import Annotated
@@ -5,6 +6,8 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, status
 from fastapi.responses import StreamingResponse
+from starlette.requests import ClientDisconnect
+from starlette.types import Receive, Scope, Send
 
 from src.api.dependencies import get_chat_service
 from src.api.schemas.chat import ChatRequest, ChatResponse
@@ -13,6 +16,26 @@ from src.api.services.ChatService import ChatService
 from src.api.sse import encode_sse
 
 router = APIRouter(prefix="/chat", tags=["Chat"])
+
+
+class _ChatStreamResponse(StreamingResponse):
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        # Repeated cancellation can interrupt LangGraph's own async cleanup.
+        # Cancel once on disconnect and let the task group await that cleanup.
+        try:
+            async with asyncio.TaskGroup() as group:
+                stream = group.create_task(self.stream_response(send))
+                disconnect = group.create_task(self.listen_for_disconnect(receive))
+                _, pending = await asyncio.wait(
+                    (stream, disconnect), return_when=asyncio.FIRST_COMPLETED
+                )
+                for task in pending:
+                    task.cancel()
+        except* OSError as exc:
+            raise ClientDisconnect() from exc
+
+        if self.background is not None:
+            await self.background()
 
 
 @router.post(
@@ -70,7 +93,7 @@ async def stream_message(
 
     Expect start, status updates and token fragments, then done or error.
     """
-    return StreamingResponse(
+    return _ChatStreamResponse(
         frames,
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache, no-store", "X-Accel-Buffering": "no"},
