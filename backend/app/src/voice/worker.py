@@ -13,20 +13,26 @@ logger = logging.getLogger(__name__)
 server = AgentServer()
 
 
-def validate_voice_settings():
-    if (
-        settings.livekit_api_key == ""
-        or settings.livekit_api_secret == ""
-        or settings.livekit_url == ""
-    ):
-        raise ValueError("Livekit env not loaded")
+def validate_voice_settings() -> None:
+    credentials = {
+        "LIVEKIT_URL": settings.livekit_url,
+        "LIVEKIT_API_KEY": settings.livekit_api_key,
+        "LIVEKIT_API_SECRET": settings.livekit_api_secret,
+    }
+    missing = [
+        name
+        for name, value in credentials.items()
+        if value is None or not value.get_secret_value().strip()
+    ]
+    if missing:
+        raise ValueError(f"Missing LiveKit environment variables: {', '.join(missing)}")
 
 
 @server.rtc_session()
 async def my_agent(ctx: agents.JobContext) -> None:
 
     sessions: dict[str, VoiceSession] = {}
-    
+
     resources = AsyncExitStack()
     shutting_down = False
 
@@ -113,7 +119,7 @@ def _on_participant_connected(
     thread_id: UUID,
     participant: rtc.RemoteParticipant,
     sessions: dict[str, VoiceSession],
-) -> VoiceSession | None:
+) -> VoiceSession:
     existing_session = sessions.get(participant.identity)
 
     if existing_session and not existing_session.is_closed:
@@ -132,8 +138,7 @@ def _on_participant_connected(
 
 def _on_participant_disconnected(
     participant: rtc.RemoteParticipant, sessions: dict[str, VoiceSession]
-):
-
+) -> None:
     session = sessions.pop(participant.identity, None)
     if session is None:
         return

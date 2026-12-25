@@ -1,10 +1,8 @@
-from dataclasses import field
-from tkinter import SE
 from typing import Literal
 
+from dotenv import load_dotenv
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from dotenv import load_dotenv
 
 load_dotenv()
 
@@ -27,14 +25,14 @@ class Settings(BaseSettings):
     # OpenAI
     openai_api_key: SecretStr = Field(min_length=1)
     openai_model: str = Field(min_length=1)
-    openai_timeout:float = Field(30.0)
-    openai_temperature: float =Field(1)
+    openai_timeout: float = Field(30.0)
+    openai_temperature: float = Field(1)
     openai_max_retries: int = Field(3)
 
-    #livekit
-    livekit_url: SecretStr | None = Field(min_length=1,default=None) 
-    livekit_api_key: SecretStr | None = Field(min_length=1,default=None)
-    livekit_api_secret: SecretStr | None = Field(min_length=1,default=None)
+    # LiveKit credentials are required only when starting the voice worker.
+    livekit_url: SecretStr | None = None
+    livekit_api_key: SecretStr | None = None
+    livekit_api_secret: SecretStr | None = None
 
 
 # BaseSettings supplies required fields from the environment at runtime.
