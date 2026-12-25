@@ -1,5 +1,5 @@
 from uuid import UUID
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 
 

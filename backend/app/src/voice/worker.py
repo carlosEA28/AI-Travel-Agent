@@ -54,17 +54,25 @@ def _on_participant_connected(ctx: agents.JobContext, thread_id: UUID, participa
     existing_session = sessions.get(participant.identity)
 
     if existing_session and existing_session.is_closed:
-        return 
+        return existing_session 
     
-    NewSession = VoiceSession(
+    new_session = VoiceSession(
         room_name=ctx.room.name,
         participant_identity=participant.identity,
         thread_id=thread_id
     )
 
-    sessions[NewSession.participant_identity] = NewSession
+    sessions[new_session.participant_identity] = new_session
 
-    return NewSession
+    return new_session
+
+def _on_participant_disconnected(participant: rtc.RemoteParticipant, sessions: dict[str, VoiceSession]):
+    
+    session = sessions.pop(participant.identity, None)
+    if session is None:
+        return
+
+    session.close()
 
 
 if __name__ == "__main__":
