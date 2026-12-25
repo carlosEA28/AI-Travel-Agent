@@ -1,6 +1,5 @@
-
+from uuid import UUID
 from dataclasses import dataclass, field
-from uuid import UUID, uuid4
 
 
 
@@ -8,7 +7,7 @@ from uuid import UUID, uuid4
 class VoiceSession:
     room_name: str 
     participant_identity: str
-    thread_id: UUID = field(default_factory=uuid4)
+    thread_id: UUID 
     is_closed: bool = False
 
 
