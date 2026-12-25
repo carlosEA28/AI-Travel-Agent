@@ -1,176 +1,91 @@
-# AI Travel Agent 💻
+# AI Travel Agent
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/header/gradient.svg?title=AI+Travel+Agent&subtitle=An+AI-powered+travel+agent+that+turns+a+conversation+into+a+travel+plan&mode=dark" />
-    <img alt="AI Travel Agent" src="https://shieldcn.dev/header/gradient.svg?title=AI+Travel+Agent&subtitle=An+AI-powered+travel+agent+that+turns+a+conversation+into+a+travel+plan&mode=light" />
-  </picture>
-</p>
+AI Travel Agent turns a conversation into a structured trip plan. Travelers can supply details over several messages, answer follow-up questions and revise earlier choices without repeating the entire request.
 
-<p align="center">
-  <a href="#about">About</a> •
-  <a href="#tech">Technologies</a> •
-  <a href="#started">Getting Started</a> •
-  <a href="#routes">API Endpoints</a> •
-  <a href="#mobile">Mobile App</a> •
-  <a href="#colab">Collaborators</a> •
-  <a href="#contribute">Contribute</a>
-</p>
+## Current capabilities
 
-<p align="center"><b>An AI-powered travel agent that turns a conversation into a travel plan.</b></p>
+| Status | Scope |
+| --- | --- |
+| Implemented | Text chat over HTTP and Server-Sent Events (SSE), a terminal playground, preference extraction, task planning, clarification and in-memory conversation history. |
+| Partial | The LiveKit worker accepts voice input. Audio input and Portuguese transcription were manually tested with LiveKit Cloud. OpenAI text-to-speech is configured. Connecting transcripts to `ChatService` and returning spoken replies are still pending. |
+| Prototype | The Expo app includes Linha Viva UI components. A separate browser prototype simulates the planning experience, including voice input. Neither client calls the chat API yet. |
 
-<p align="center">
-  <a href="https://github.com/carlosEA28/AI-Travel-Agent/stargazers">
-    <img src="https://shieldcn.dev/github/stars/carlosEA28/AI-Travel-Agent.svg?variant=secondary" alt="GitHub stars" />
-  </a>
-  <a href="https://github.com/carlosEA28/AI-Travel-Agent/network/members">
-    <img src="https://shieldcn.dev/github/forks/carlosEA28/AI-Travel-Agent.svg?variant=secondary" alt="GitHub forks" />
-  </a>
-  <a href="https://github.com/carlosEA28/AI-Travel-Agent/blob/main/LICENSE">
-    <img src="https://shieldcn.dev/github/license/carlosEA28/AI-Travel-Agent.svg?variant=secondary" alt="License" />
-  </a>
-  <a href="https://github.com/carlosEA28/AI-Travel-Agent/commits/main">
-    <img src="https://shieldcn.dev/github/last-commit/carlosEA28/AI-Travel-Agent.svg?variant=secondary" alt="Last commit" />
-  </a>
-</p>
+**Planning stops at a conversational reply.** The planner can describe flight and hotel searches, destination research, itinerary creation and budget checks. It does not execute travel tools, retrieve live prices or make reservations.
 
-<details>
-<summary>Table of Contents</summary>
+## Architecture
 
-- [📌 About](#about)
-- [💻 Technologies](#tech)
-- [🚀 Getting Started](#started)
-  - [Prerequisites](#prerequisites)
-  - [Cloning](#cloning)
-  - [Environment Variables](#environment-variables)
-  - [Starting](#starting)
-- [📍 API Endpoints](#routes)
-- [📱 Mobile App](#mobile)
-- [🤝 Collaborators](#colab)
-- [📫 Contribute](#contribute)
-
-</details>
-
-## 📌 About
-
-AI Travel Agent is a project split into two parts:
-
-- **Backend** (`backend/app/`): FastAPI + LangGraph API that manages conversation threads, extracts user preferences, consolidates travel planning tasks, and generates conversational responses about travel plans.
-- **Mobile** (`mobile/`): Expo (React Native) app with the **Linha Viva** design system and an interactive travel planning prototype (Living Line).
-
-## 💻 Technologies
-
-The following tools were used in the construction of the project:
-
-- [Python](https://www.python.org/) — 3.14+
-- [uv](https://docs.astral.sh/uv/) — Python package manager
-- [FastAPI](https://fastapi.tiangolo.com/) — web framework
-- [LangChain](https://python.langchain.com/) & [LangGraph](https://langchain-ai.github.io/langgraph/) — LLM orchestration and stateful workflows
-- [Pydantic](https://docs.pydantic.dev/) — data validation and settings
-- [OpenAI](https://openai.com/) — language model provider
-- [Expo](https://expo.dev/) & [React Native](https://reactnative.dev/) — mobile app
-- [TypeScript](https://www.typescriptlang.org/) — mobile language
-
-## 🚀 Getting Started
-
-Here you describe how to run the project locally.
-
-### Prerequisites
-
-Here you list all prerequisites necessary for running the project:
-
-- [Python 3.14+](https://www.python.org/)
-- [uv](https://docs.astral.sh/uv/)
-- [Node.js](https://nodejs.org/) and npm (for the mobile app)
-- [Git](https://git-scm.com/)
-
-### Cloning
-
-How to clone the project:
-
-```bash
-git clone https://github.com/carlosEA28/AI-Travel-Agent.git
-cd AI-Travel-Agent
+```mermaid
+flowchart LR
+    Client[HTTP client] -->|JSON or SSE| API[FastAPI]
+    API --> Service[ChatService]
+    Service --> Graph[LangGraph workflow]
+    CLI[Terminal playground] --> Graph
+    Graph <--> Memory[In-memory checkpoints]
+    Graph --> Models[LangChain and OpenAI]
+    Room[LiveKit room] --> Worker[Python voice worker]
+    Worker -.->|Pending integration| Service
 ```
 
-### Environment Variables
+The Python backend uses Pydantic to validate structured model output. LangGraph routes each turn to a clarification question or a plan summary. Both HTTP endpoints share thread state within one process. Restarting the process clears its conversations.
 
-Use the `.env.example` as reference to create your configuration file `.env` with your credentials:
+See the [backend guide](backend/app/README.md) for the workflow, configuration, stream format, voice worker and tests.
+
+## Run the backend
+
+Install [uv](https://docs.astral.sh/uv/) and use Python 3.14 or later.
+
+```sh
+git clone https://github.com/carlosEA28/AI-Travel-Agent.git
+cd AI-Travel-Agent/backend/app
+uv sync --locked
+```
+
+Create `backend/app/.env` with your OpenAI settings. Choose a chat model that supports structured outputs. Live requests may incur charges.
 
 ```dotenv
-OPENAI_API_KEY=<your-api-key>
-OPENAI_MODEL=<model-that-supports-structured-outputs>
+OPENAI_API_KEY=<your-openai-api-key>
+OPENAI_MODEL=<your-chat-model>
 ```
 
-### Starting
+Start FastAPI with `uv run uvicorn src.main:app --reload`. Open [Swagger UI](http://127.0.0.1:8000/docs) or try a turn from another terminal.
 
-**Backend** — run from `backend/app/`:
-
-```bash
-uv sync --locked
-uv run uvicorn src.main:app --reload
+```sh
+curl -sS http://127.0.0.1:8000/api/v1/chat \
+  -H 'Content-Type: application/json' \
+  -d '{"message":"Help me plan a five-day trip to Lisbon."}'
 ```
 
-**Mobile** — run from `mobile/`:
+Reuse the returned `thread_id` to refine the plan. For incremental replies, use [POST /api/v1/chat/stream](backend/app/README.md#streaming-reply).
 
-```bash
+Other commands run independently from `backend/app/`.
+
+| Task | Command |
+| --- | --- |
+| Start the terminal playground | `uv run python -m scripts.playground` |
+| Start the [voice worker](backend/app/README.md#voice-worker) with LiveKit credentials | `uv run python -m src.voice.worker dev` |
+| Run [offline tests](backend/app/README.md#testing) | `RUN_OPENAI_INTEGRATION=0 uv run pytest tests -rs` |
+
+## Mobile and design prototype
+
+The [mobile project](mobile/README.md) uses Expo, React Native and TypeScript. With Node.js and npm installed, run these commands from `mobile/`.
+
+```sh
 npm ci
 npx expo start
 ```
 
-**Interactive prototype** (no Expo, API keys, or backend required):
+Run `npx expo lint` and `npx tsc --noEmit` for static checks.
 
-Open `mobile/design/prototype/index.html` directly in a browser, or serve it locally:
+The [Living Line prototype](mobile/design/prototype/index.html) covers eight screens, from the assistant to itinerary, budget and trip review. It runs without Expo, API keys or a backend. Open the HTML file directly or serve it from the repository root and visit [localhost:4186](http://127.0.0.1:4186).
 
 ```sh
 python3 -m http.server 4186 --bind 127.0.0.1 --directory mobile/design/prototype
 ```
 
-## 📍 API Endpoints
+See the [design documentation](mobile/design/README.md) and [product brief](mobile/design/PRODUCT.md) for interaction details.
 
-Here you can list the main routes of the API, and what are their expected request bodies.
+## Development roadmap
 
-| Route | Description |
-|-------|-------------|
-| `POST /api/v1/chat` | Creates or resumes a travel planning conversation thread |
-
-### POST /api/v1/chat
-
-**REQUEST**
-```json
-{
-  "message": "Find flights to Rome for two people.",
-  "thread_id": "8e1250cc-d791-4730-b62c-916efe3fb1ba"
-}
-```
-
-**RESPONSE**
-```json
-{
-  "message": "...",
-  "thread_id": "8e1250cc-d791-4730-b62c-916efe3fb1ba",
-  "status": "awaiting_clarification",
-  "preferences": {}
-}
-```
-
-Statuses:
-- `awaiting_clarification` — answer the question in `message` using the same thread ID.
-- `plan_ready` — review the reply and preferences. Send changes in the same thread.
-
-## 📱 Mobile App
-
-The mobile app lives in `mobile/` and includes:
-
-- **Linha Viva design system** — design tokens, typography, and components (button, icon, themed text, bottom sheet, route line, voice wave, animated icon).
-- **Interactive prototype** — travel planning and itinerary flow in English, eight screens (assistant, planning, summary, explore, itinerary, budget, review, trips), simulated voice input, BRL (Brazilian reais) budget, and reduced motion support.
-- **Design documentation** — `design/README.md`, `design/PRODUCT.md`, visual directions, experience docs, market research, per-screen prototype plans, and polish report.
-
-Run from `mobile/`:
-
-```bash
-npm ci
-npx expo start
-npx expo lint
-npx tsc --noEmit
-```
+- Route final transcripts through `ChatService` using the participant's thread ID.
+- Synthesize assistant replies and verify the full conversation in LiveKit Cloud.
+- Connect the mobile interface to the chat API and render streamed replies.
