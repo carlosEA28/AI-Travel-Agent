@@ -1,3 +1,5 @@
+from dataclasses import field
+from tkinter import SE
 from typing import Literal
 
 from pydantic import Field, SecretStr
@@ -28,6 +30,11 @@ class Settings(BaseSettings):
     openai_timeout:float = Field(30.0)
     openai_temperature: float =Field(1)
     openai_max_retries: int = Field(3)
+
+    #livekit
+    livekit_url: SecretStr | None = Field(min_length=1,default=None) 
+    livekit_api_key: SecretStr | None = Field(min_length=1,default=None)
+    livekit_api_secret: SecretStr | None = Field(min_length=1,default=None)
 
 
 # BaseSettings supplies required fields from the environment at runtime.
